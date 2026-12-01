@@ -3,11 +3,12 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
-  AccountOverviewItem,
-  AccountQueryFilter,
+  AccountListFilter,
+  AccountProfile,
   AccountStatus,
   AccountStatusUpdateResult,
   ApiResponse,
+  AuthAccountSummary,
   CareRecipientItem,
   CaregiverCertificate,
   CaregiverProfileDetail,
@@ -22,13 +23,18 @@ import {
 } from '../../models';
 import { assertAdminToken, getAccessToken } from '../admin-access.util';
 
+export interface UserNameByIdResult {
+  user_id: number;
+  full_name: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
   private readonly http = inject(HttpClient);
 
   private readonly gatewayUrl = 'http://localhost:3000/api';
   private readonly authAdminUrl = `${this.gatewayUrl}/auth/admin/accounts`;
-  private readonly accountAdminUrl = `${this.gatewayUrl}/accounts/admin`;
+  private readonly accountUrl = `${this.gatewayUrl}/accounts`;
   private readonly caregiverAdminUrl = `${this.gatewayUrl}/caregivers/admin`;
 
   private withAdminAuth(): { ok: true; headers: HttpHeaders } | { ok: false; error: Error } {
@@ -54,24 +60,47 @@ export class AccountsService {
     return res as T;
   }
 
-  getAccounts(filter: AccountQueryFilter): Observable<AccountOverviewItem[]> {
+  getAccountsByRole(filter: AccountListFilter): Observable<AuthAccountSummary[]> {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
     let params = new HttpParams().set('role', filter.role);
-    if (filter.search?.trim()) {
-      params = params.set('search', filter.search.trim());
-    }
     if (filter.status && filter.status !== 'ALL') {
       params = params.set('status', filter.status);
     }
 
     return this.http
-      .get<ApiResponse<AccountOverviewItem[]> | AccountOverviewItem[]>(this.authAdminUrl, {
+      .get<ApiResponse<AuthAccountSummary[]> | AuthAccountSummary[]>(this.authAdminUrl, {
         params,
         headers: auth.headers,
       })
       .pipe(map((res) => this.unwrap(res) ?? []));
+  }
+
+  getUserNameById(userId: number): Observable<string | null> {
+    const auth = this.withAdminAuth();
+    if (!auth.ok) return throwError(() => auth.error);
+
+    return this.http
+      .get<ApiResponse<UserNameByIdResult> | UserNameByIdResult>(
+        `${this.accountUrl}/users/${userId}/name`,
+        { headers: auth.headers }
+      )
+      .pipe(map((res) => this.unwrap(res)?.full_name ?? null));
+  }
+
+  getUserProfileById(userId: number): Observable<AccountProfile> {
+    const auth = this.withAdminAuth();
+    if (!auth.ok) return throwError(() => auth.error);
+
+    const params = new HttpParams().set('userId', String(userId));
+
+    return this.http
+      .get<ApiResponse<AccountProfile> | AccountProfile>(`${this.accountUrl}/profile`, {
+        params,
+        headers: auth.headers,
+      })
+      .pipe(map((res) => this.unwrap(res)));
   }
 
   updateAccountStatus(
@@ -104,16 +133,17 @@ export class AccountsService {
   updateUserProfile(
     userId: number,
     payload: UpdateAccountProfilePayload
-  ): Observable<AccountOverviewItem> {
+  ): Observable<AccountProfile> {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('userId', String(userId));
+
     return this.http
-      .patch<ApiResponse<AccountOverviewItem> | AccountOverviewItem>(
-        `${this.accountAdminUrl}/users/${userId}/profile`,
-        payload,
-        { headers: auth.headers }
-      )
+      .put<ApiResponse<AccountProfile> | AccountProfile>(`${this.accountUrl}/profile`, payload, {
+        params,
+        headers: auth.headers,
+      })
       .pipe(map((res) => this.unwrap(res)));
   }
 
@@ -121,10 +151,12 @@ export class AccountsService {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('customerId', String(customerId));
+
     return this.http
       .get<ApiResponse<CareRecipientItem[]> | CareRecipientItem[]>(
-        `${this.accountAdminUrl}/customers/${customerId}/recipients`,
-        { headers: auth.headers }
+        `${this.accountUrl}/recipients`,
+        { params, headers: auth.headers }
       )
       .pipe(map((res) => this.unwrap(res) ?? []));
   }
@@ -136,6 +168,7 @@ export class AccountsService {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('customerId', String(customerId));
     const body: CreateCareRecipientPayload = {
       ...payload,
       customer_id: customerId,
@@ -143,9 +176,9 @@ export class AccountsService {
 
     return this.http
       .post<ApiResponse<CareRecipientItem> | CareRecipientItem>(
-        `${this.accountAdminUrl}/customers/${customerId}/recipients`,
+        `${this.accountUrl}/recipients`,
         body,
-        { headers: auth.headers }
+        { params, headers: auth.headers }
       )
       .pipe(map((res) => this.unwrap(res)));
   }
@@ -158,11 +191,13 @@ export class AccountsService {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('customerId', String(customerId));
+
     return this.http
-      .patch<ApiResponse<CareRecipientItem> | CareRecipientItem>(
-        `${this.accountAdminUrl}/customers/${customerId}/recipients/${recipientId}`,
+      .put<ApiResponse<CareRecipientItem> | CareRecipientItem>(
+        `${this.accountUrl}/recipients/${recipientId}`,
         payload,
-        { headers: auth.headers }
+        { params, headers: auth.headers }
       )
       .pipe(map((res) => this.unwrap(res)));
   }
@@ -171,11 +206,13 @@ export class AccountsService {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('customerId', String(customerId));
+
     return this.http
-      .delete<ApiResponse<void> | void>(
-        `${this.accountAdminUrl}/customers/${customerId}/recipients/${recipientId}`,
-        { headers: auth.headers }
-      )
+      .delete<ApiResponse<void> | void>(`${this.accountUrl}/recipients/${recipientId}`, {
+        params,
+        headers: auth.headers,
+      })
       .pipe(map(() => void 0));
   }
 
@@ -183,24 +220,92 @@ export class AccountsService {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
+    const params = new HttpParams().set('userId', String(userId));
+
     return this.http
-      .get<ApiResponse<UserAddressItem[]> | UserAddressItem[]>(
-        `${this.accountAdminUrl}/users/${userId}/addresses`,
-        { headers: auth.headers }
-      )
+      .get<ApiResponse<UserAddressItem[]> | UserAddressItem[]>(`${this.accountUrl}/addresses`, {
+        params,
+        headers: auth.headers,
+      })
       .pipe(map((res) => this.unwrap(res) ?? []));
   }
 
-  getCaregiverProfile(userId: number): Observable<CaregiverProfileDetail> {
+  updateUserAddress(
+    userId: number,
+    addressId: number,
+    payload: Partial<UserAddressItem>,
+    role?: string
+  ): Observable<UserAddressItem> {
+    const auth = this.withAdminAuth();
+    if (!auth.ok) return throwError(() => auth.error);
+
+    let params = new HttpParams().set('userId', String(userId));
+    if (role) {
+      params = params.set('role', role);
+    }
+
+    return this.http
+      .put<ApiResponse<UserAddressItem> | UserAddressItem>(
+        `${this.accountUrl}/addresses/${addressId}`,
+        payload,
+        { params, headers: auth.headers }
+      )
+      .pipe(map((res) => this.unwrap(res)));
+  }
+
+  addUserAddress(
+    userId: number,
+    payload: Partial<UserAddressItem>,
+    role?: string
+  ): Observable<UserAddressItem> {
+    const auth = this.withAdminAuth();
+    if (!auth.ok) return throwError(() => auth.error);
+
+    let params = new HttpParams().set('userId', String(userId));
+    if (role) {
+      params = params.set('role', role);
+    }
+
+    const body = role ? { ...payload, role } : payload;
+
+    return this.http
+      .post<ApiResponse<UserAddressItem> | UserAddressItem>(
+        `${this.accountUrl}/addresses`,
+        body,
+        { params, headers: auth.headers }
+      )
+      .pipe(map((res) => this.unwrap(res)));
+  }
+
+  deleteUserAddress(userId: number, addressId: number): Observable<void> {
+    const auth = this.withAdminAuth();
+    if (!auth.ok) return throwError(() => auth.error);
+
+    const params = new HttpParams().set('userId', String(userId));
+
+    return this.http
+      .delete<ApiResponse<void> | void>(`${this.accountUrl}/addresses/${addressId}`, {
+        params,
+        headers: auth.headers,
+      })
+      .pipe(map(() => void 0));
+  }
+
+  getCaregiverProfile(userId: number): Observable<CaregiverProfileDetail | null> {
     const auth = this.withAdminAuth();
     if (!auth.ok) return throwError(() => auth.error);
 
     return this.http
-      .get<ApiResponse<CaregiverProfileDetail> | CaregiverProfileDetail>(
-        `${this.caregiverAdminUrl}/users/${userId}/profile`,
+      .get<ApiResponse<CaregiverProfileDetail[]> | CaregiverProfileDetail[]>(
+        `${this.gatewayUrl}/caregivers/profiles`,
         { headers: auth.headers }
       )
-      .pipe(map((res) => this.unwrap(res)));
+      .pipe(
+        map((res) => {
+          const list = this.unwrap(res) ?? [];
+          return list.find((p) => Number(p.user_id) === Number(userId)) ?? null;
+        })
+      );
   }
 
   updateCaregiverProfile(
@@ -211,8 +316,8 @@ export class AccountsService {
     if (!auth.ok) return throwError(() => auth.error);
 
     return this.http
-      .patch<ApiResponse<CaregiverProfileDetail> | CaregiverProfileDetail>(
-        `${this.caregiverAdminUrl}/${caregiverId}/profile`,
+      .put<ApiResponse<CaregiverProfileDetail> | CaregiverProfileDetail>(
+        `${this.gatewayUrl}/caregivers/profiles/${caregiverId}`,
         payload,
         { headers: auth.headers }
       )
@@ -225,14 +330,14 @@ export class AccountsService {
 
     return this.http
       .get<ApiResponse<CaregiverCertificate[]> | CaregiverCertificate[]>(
-        `${this.caregiverAdminUrl}/${caregiverId}/documents`,
+        `${this.gatewayUrl}/caregivers/profiles/${caregiverId}/documents`,
         { headers: auth.headers }
       )
       .pipe(map((res) => this.unwrap(res) ?? []));
   }
 
   updateDocumentVerificationStatus(
-    caregiverId: number,
+    _caregiverId: number,
     documentId: number,
     verificationStatus: VerificationStatus,
     rejectionReason?: string | null
@@ -247,7 +352,7 @@ export class AccountsService {
 
     return this.http
       .patch<ApiResponse<DocumentVerificationUpdateResult> | DocumentVerificationUpdateResult>(
-        `${this.caregiverAdminUrl}/${caregiverId}/documents/${documentId}/status`,
+        `${this.gatewayUrl}/caregivers/documents/${documentId}/verify`,
         payload,
         { headers: auth.headers }
       )

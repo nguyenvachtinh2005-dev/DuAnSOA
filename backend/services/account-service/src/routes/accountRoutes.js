@@ -2,16 +2,20 @@ const express = require('express');
 const router = express.Router();
 
 const accountController = require('../controllers/accountController');
-
 const {
     authenticateToken,
     authorizeRoles
 } = require('../middleware/authMiddleware');
 
-// Tất cả API bên dưới đều yêu cầu JWT hợp lệ
 router.use(authenticateToken);
 
 // ==================== USER PROFILE ====================
+
+router.get(
+    '/users/:userId/name',
+    authorizeRoles('CUSTOMER', 'CAREGIVER', 'ADMIN'),
+    accountController.getUserNameById
+);
 
 router.get(
     '/profile',
@@ -26,35 +30,34 @@ router.put(
 );
 
 // ==================== CARE RECIPIENTS ====================
-// Chỉ CUSTOMER được quản lý người cần chăm sóc
 
 router.get(
     '/recipients',
-    authorizeRoles('CUSTOMER'),
+    authorizeRoles('CUSTOMER', 'ADMIN'),
     accountController.getRecipients
 );
 
 router.get(
     '/recipients/:id',
-    authorizeRoles('CUSTOMER'),
+    authorizeRoles('CUSTOMER', 'ADMIN'),
     accountController.getRecipientById
 );
 
 router.post(
     '/recipients',
-    authorizeRoles('CUSTOMER'),
+    authorizeRoles('CUSTOMER', 'ADMIN'),
     accountController.createRecipient
 );
 
 router.put(
     '/recipients/:id',
-    authorizeRoles('CUSTOMER'),
+    authorizeRoles('CUSTOMER', 'ADMIN'),
     accountController.updateRecipient
 );
 
 router.delete(
     '/recipients/:id',
-    authorizeRoles('CUSTOMER'),
+    authorizeRoles('CUSTOMER', 'ADMIN'),
     accountController.deleteRecipient
 );
 
@@ -62,25 +65,25 @@ router.delete(
 
 router.get(
     '/addresses',
-    authorizeRoles('CUSTOMER', 'CAREGIVER'),
+    authorizeRoles('CUSTOMER', 'CAREGIVER', 'ADMIN'),
     accountController.getAddresses
 );
 
 router.post(
     '/addresses',
-    authorizeRoles('CUSTOMER', 'CAREGIVER'),
+    authorizeRoles('CUSTOMER', 'CAREGIVER', 'ADMIN'),
     accountController.createAddress
 );
 
 router.put(
     '/addresses/:id',
-    authorizeRoles('CUSTOMER', 'CAREGIVER'),
+    authorizeRoles('CUSTOMER', 'CAREGIVER', 'ADMIN'),
     accountController.updateAddress
 );
 
 router.delete(
     '/addresses/:id',
-    authorizeRoles('CUSTOMER', 'CAREGIVER'),
+    authorizeRoles('CUSTOMER', 'CAREGIVER', 'ADMIN'),
     accountController.deleteAddress
 );
 

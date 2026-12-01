@@ -1,0 +1,149 @@
+<div class="recipients-section">
+  <div class="recipients-section__head">
+    <h4>Danh sách địa chỉ ({{ addresses().length }})</h4>
+    <button type="button" class="btn-action-smooth" (click)="openAddPopup()">
+      + Thêm địa chỉ
+    </button>
+  </div>
+
+  @if (errorMessage()) {
+    <p class="error-banner" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (loading()) {
+    <p>Đang tải danh sách địa chỉ...</p>
+  } @else if (addresses().length === 0) {
+    <p>Chưa có địa chỉ nào.</p>
+  } @else {
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Tên địa chỉ</th>
+          <th>Địa chỉ chi tiết</th>
+          <th>Khu vực</th>
+          <th>Mặc định</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (addr of addresses(); track addr.id) {
+          <tr>
+            <td><strong>{{ addr.address_name || '—' }}</strong></td>
+            <td>{{ addr.detail_address }}</td>
+            <td>{{ formatArea(addr) }}</td>
+            <td>{{ addr.is_default ? 'Mặc định' : '—' }}</td>
+            <td>
+              <div class="doc-actions">
+                <button
+                  type="button"
+                  class="btn-action-smooth"
+                  (click)="openEditPopup(addr)"
+                >
+                  Sửa
+                </button>
+                <button
+                  type="button"
+                  class="btn-action-smooth btn-action-smooth--danger"
+                  [disabled]="deletingId() === addr.id"
+                  (click)="deleteAddress(addr)"
+                >
+                  {{ deletingId() === addr.id ? 'Đang xoá...' : 'Xoá' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @if (popupOpen()) {
+    <div class="doc-modal-backdrop" (click)="closePopup()">
+      <div class="doc-modal" (click)="$event.stopPropagation()">
+        <div class="doc-modal__head">
+          <div>
+            @if (editingAddress(); as target) {
+              <h3>Chỉnh sửa địa chỉ</h3>
+              <p>Mã #{{ target.id }}</p>
+            } @else {
+              <h3>Thêm địa chỉ</h3>
+              <p>Tài khoản #{{ userId() }}</p>
+            }
+          </div>
+          <button type="button" class="doc-modal__close" aria-label="Đóng" (click)="closePopup()">×</button>
+        </div>
+
+        @if (formError()) {
+          <p class="error-banner" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="profile-form-grid">
+          <label>
+            <span>Tên địa chỉ</span>
+            <input
+              type="text"
+              [ngModel]="editAddressName()"
+              (ngModelChange)="editAddressName.set($event)"
+            />
+          </label>
+          <label>
+            <span>Tỉnh / Thành phố</span>
+            <input
+              type="text"
+              [ngModel]="editProvince()"
+              (ngModelChange)="editProvince.set($event)"
+            />
+          </label>
+          <label>
+            <span>Quận / Huyện</span>
+            <input
+              type="text"
+              [ngModel]="editDistrict()"
+              (ngModelChange)="editDistrict.set($event)"
+            />
+          </label>
+          <label>
+            <span>Phường / Xã</span>
+            <input
+              type="text"
+              [ngModel]="editWard()"
+              (ngModelChange)="editWard.set($event)"
+            />
+          </label>
+          <label class="profile-form-grid__full">
+            <span>Địa chỉ chi tiết</span>
+            <input
+              type="text"
+              [ngModel]="editDetailAddress()"
+              (ngModelChange)="editDetailAddress.set($event)"
+            />
+          </label>
+          <label class="profile-form-grid__full">
+            <span>
+              <input
+                type="checkbox"
+                [ngModel]="editIsDefault()"
+                (ngModelChange)="editIsDefault.set(!!$event)"
+              />
+              Đặt làm địa chỉ mặc định
+            </span>
+          </label>
+        </div>
+
+        <div class="doc-modal__footer">
+          <button
+            type="button"
+            class="btn-action-smooth"
+            [disabled]="saving()"
+            (click)="saveAddress()"
+          >
+            {{ saving() ? 'Đang lưu...' : editingAddress() ? 'Lưu' : 'Thêm' }}
+          </button>
+          <button type="button" class="btn-action-smooth" (click)="closePopup()">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

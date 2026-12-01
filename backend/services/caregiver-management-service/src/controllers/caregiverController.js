@@ -161,6 +161,15 @@ class CaregiverController {
     }
   }
 
+  static async updateArea(req, res, next) {
+    try {
+      const data = await CaregiverService.updateArea(req.params.areaId, req.body, req.user);
+      res.status(200).json({ success: true, message: 'Cập nhật khu vực phục vụ thành công', data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async removeArea(req, res, next) {
     try {
       const data = await CaregiverService.removeArea(req.params.areaId, req.user);

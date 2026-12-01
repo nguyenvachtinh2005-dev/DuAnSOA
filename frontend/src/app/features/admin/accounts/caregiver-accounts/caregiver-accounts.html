@@ -5,11 +5,13 @@
         <div>
           <h3>Hồ sơ nhân viên: {{ item.full_name }}</h3>
           <p>
-            Mã tài khoản #{{ item.id }} · Trạng thái:
-            <strong>{{ item.account_status }}</strong>
+            Trạng thái tài khoản: <strong>{{ item.account_status }}</strong>
+            @if (profileDetail()?.approved_at) {
+              · Duyệt hồ sơ lúc: <strong>{{ profileDetail()?.approved_at | date: 'dd/MM/yyyy HH:mm' }}</strong>
+            }
           </p>
         </div>
-        <button type="button" class="doc-modal__close" (click)="close()">×</button>
+        <button type="button" class="doc-modal__close" aria-label="Đóng" (click)="close()">×</button>
       </div>
 
       @if (errorMessage()) {
@@ -152,10 +154,12 @@
         </button>
       </div>
 
+      <app-user-addresses [userId]="item.id" [role]="item.role" />
+
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
+            <th>STT</th>
             <th>Loại giấy tờ</th>
             <th>Tên chứng chỉ</th>
             <th>Trạng thái xác minh</th>
@@ -165,9 +169,9 @@
           </tr>
         </thead>
         <tbody>
-          @for (doc of documents(); track doc.id) {
+          @for (doc of documents(); track doc.id; let idx = $index) {
             <tr>
-              <td>#{{ doc.id }}</td>
+              <td>{{ idx + 1 }}</td>
               <td>{{ doc.document_type }}</td>
               <td><strong>{{ doc.document_name }}</strong></td>
               <td>
@@ -217,3 +221,9 @@
     </div>
   </div>
 }
+
+<app-confirm-dialog
+  [config]="confirmConfig()"
+  (confirmed)="onConfirmDialog()"
+  (cancelled)="onCancelDialog()"
+/>

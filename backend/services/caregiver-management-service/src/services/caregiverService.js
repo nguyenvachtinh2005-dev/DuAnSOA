@@ -26,6 +26,12 @@ class CaregiverService {
     }
   }
 
+  static _assertNotAdmin(currentUser, message = 'ADMIN không được phép thực hiện thao tác này') {
+    if (currentUser?.role === 'ADMIN') {
+      throw new AppError(message, 403);
+    }
+  }
+
   static async listProfiles(query, currentUser) {
     const filter = {};
     if (query.verification_status) {
@@ -34,7 +40,6 @@ class CaregiverService {
 
     const profiles = await CaregiverProfile.findAll(filter);
 
-    // Người dùng thường chỉ xem hồ sơ của chính mình; ADMIN xem toàn bộ
     if (currentUser.role !== 'ADMIN') {
       return profiles.filter((p) => Number(p.user_id) === Number(currentUser.id));
     }
@@ -57,8 +62,9 @@ class CaregiverService {
   }
 
   static async createProfile(data, currentUser) {
-    const targetUserId =
-      currentUser.role === 'ADMIN' && data.user_id ? Number(data.user_id) : Number(currentUser.id);
+    this._assertNotAdmin(currentUser, 'ADMIN không được phép tạo hồ sơ người chăm sóc');
+
+    const targetUserId = Number(currentUser.id);
 
     const existing = await CaregiverProfile.findByUserId(targetUserId);
     if (existing) {
@@ -117,7 +123,6 @@ class CaregiverService {
 
     const payload = this._normalizeUpdateProfileInput(data);
 
-    // Nếu người chăm sóc sửa hồ sơ sau khi bị từ chối, đưa về PENDING để duyệt lại
     if (currentUser.role !== 'ADMIN' && profile.verification_status === 'REJECTED') {
       payload.verification_status = 'PENDING';
       payload.rejection_reason = null;
@@ -159,6 +164,8 @@ class CaregiverService {
   }
 
   static async addDocument(profileId, data, currentUser) {
+    this._assertNotAdmin(currentUser, 'ADMIN không được phép thêm bằng cấp/chứng chỉ');
+
     const profile = await this._getProfileOrFail(profileId);
     this._assertOwnerOrAdmin(profile, currentUser);
 
@@ -188,6 +195,8 @@ class CaregiverService {
   }
 
   static async deleteDocument(docId, currentUser) {
+    this._assertNotAdmin(currentUser, 'ADMIN không được phép xoá bằng cấp/chứng chỉ');
+
     const doc = await CaregiverDocument.findById(docId);
     if (!doc) {
       throw new AppError('Không tìm thấy giấy tờ của người chăm sóc', 404);
@@ -271,6 +280,38 @@ class CaregiverService {
       province: data.province.trim(),
       district: data.district ? data.district.trim() : null,
     });
+  }
+
+  static async updateArea(areaId, data = {}, currentUser) {
+    const area = await CaregiverServiceArea.findById(areaId);
+    if (!area) {
+      throw new AppError('Không tìm thấy khu vực phục vụ', 404);
+    }
+
+    const profile = await this._getProfileOrFail(area.caregiver_id);
+    this._assertOwnerOrAdmin(profile, currentUser);
+
+    const payload = {};
+
+    if (Object.prototype.hasOwnProperty.call(data, 'province')) {
+      if (data.province === null || String(data.province).trim() === '') {
+        throw new AppError('Tỉnh/thành phố không được để trống', 400);
+      }
+      payload.province = String(data.province).trim();
+    }
+
+    if (Object.prototype.hasOwnProperty.call(data, 'district')) {
+      payload.district =
+        data.district === null || String(data.district).trim() === ''
+          ? null
+          : String(data.district).trim();
+    }
+
+    if (Object.keys(payload).length === 0) {
+      throw new AppError('Không có thông tin khu vực cần cập nhật', 400);
+    }
+
+    return CaregiverServiceArea.updateById(areaId, payload);
   }
 
   static async removeArea(areaId, currentUser) {

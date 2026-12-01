@@ -19,11 +19,54 @@ function sendSuccess(res, message, data = null, statusCode = 200) {
     });
 }
 
+function resolveTargetUserId(req) {
+    if (req.user?.role === 'ADMIN') {
+        return (
+            req.params.userId ||
+            req.params.customerId ||
+            req.query.customerId ||
+            req.query.userId ||
+            req.user.userId
+        );
+    }
+
+    return req.user.userId;
+}
+
 // ==================== PROFILE ====================
+
+async function getUserNameById(req, res) {
+    try {
+        const requestedId = req.params.userId || req.params.id || req.query.userId;
+        const targetId = req.user?.role === 'ADMIN'
+            ? (requestedId || req.user.userId)
+            : req.user.userId;
+
+        if (
+            req.user?.role !== 'ADMIN' &&
+            requestedId &&
+            Number(requestedId) !== Number(req.user.userId)
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không có quyền xem thông tin của tài khoản khác.'
+            });
+        }
+
+        const fullName = await accountService.getUserNameById(targetId);
+
+        return sendSuccess(res, 'Lấy tên người dùng thành công.', {
+            user_id: Number(targetId),
+            full_name: fullName
+        });
+    } catch (error) {
+        return handleError(res, error);
+    }
+}
 
 async function getProfile(req, res) {
     try {
-        const result = await accountService.getProfile(req.user.userId);
+        const result = await accountService.getProfile(resolveTargetUserId(req));
 
         return sendSuccess(res, 'Lấy thông tin cá nhân thành công.', result);
     } catch (error) {
@@ -34,7 +77,7 @@ async function getProfile(req, res) {
 async function updateProfile(req, res) {
     try {
         const result = await accountService.updateProfile(
-            req.user.userId,
+            resolveTargetUserId(req),
             req.body
         );
 
@@ -52,7 +95,7 @@ async function updateProfile(req, res) {
 
 async function getRecipients(req, res) {
     try {
-        const result = await accountService.getRecipients(req.user.userId);
+        const result = await accountService.getRecipients(resolveTargetUserId(req));
 
         return sendSuccess(
             res,
@@ -67,8 +110,8 @@ async function getRecipients(req, res) {
 async function getRecipientById(req, res) {
     try {
         const result = await accountService.getRecipientById(
-            req.user.userId,
-            req.params.id
+            resolveTargetUserId(req),
+            req.params.recipientId || req.params.id
         );
 
         return sendSuccess(res, 'Lấy thông tin thành công.', result);
@@ -80,7 +123,7 @@ async function getRecipientById(req, res) {
 async function createRecipient(req, res) {
     try {
         const result = await accountService.createRecipient(
-            req.user.userId,
+            resolveTargetUserId(req),
             req.body
         );
 
@@ -98,8 +141,8 @@ async function createRecipient(req, res) {
 async function updateRecipient(req, res) {
     try {
         const result = await accountService.updateRecipient(
-            req.user.userId,
-            req.params.id,
+            resolveTargetUserId(req),
+            req.params.recipientId || req.params.id,
             req.body
         );
 
@@ -116,8 +159,8 @@ async function updateRecipient(req, res) {
 async function deleteRecipient(req, res) {
     try {
         await accountService.deleteRecipient(
-            req.user.userId,
-            req.params.id
+            resolveTargetUserId(req),
+            req.params.recipientId || req.params.id
         );
 
         return sendSuccess(
@@ -133,9 +176,10 @@ async function deleteRecipient(req, res) {
 
 async function getAddresses(req, res) {
     try {
+        const targetRole = req.query.role || req.user.role;
         const result = await accountService.getAddresses(
-            req.user.userId,
-            req.user.role,
+            resolveTargetUserId(req),
+            targetRole,
             req.query.recipient_id || null
         );
 
@@ -147,9 +191,10 @@ async function getAddresses(req, res) {
 
 async function createAddress(req, res) {
     try {
+        const targetRole = req.body.role || req.query.role || req.user.role;
         const result = await accountService.createAddress(
-            req.user.userId,
-            req.user.role,
+            resolveTargetUserId(req),
+            targetRole,
             req.body
         );
 
@@ -166,10 +211,11 @@ async function createAddress(req, res) {
 
 async function updateAddress(req, res) {
     try {
+        const targetRole = req.body.role || req.query.role || req.user.role;
         const result = await accountService.updateAddress(
-            req.user.userId,
-            req.user.role,
-            req.params.id,
+            resolveTargetUserId(req),
+            targetRole,
+            req.params.addressId || req.params.id,
             req.body
         );
 
@@ -182,8 +228,8 @@ async function updateAddress(req, res) {
 async function deleteAddress(req, res) {
     try {
         await accountService.deleteAddress(
-            req.user.userId,
-            req.params.id
+            resolveTargetUserId(req),
+            req.params.addressId || req.params.id
         );
 
         return sendSuccess(res, 'Xóa địa chỉ thành công.');
@@ -193,6 +239,7 @@ async function deleteAddress(req, res) {
 }
 
 module.exports = {
+    getUserNameById,
     getProfile,
     updateProfile,
     getRecipients,

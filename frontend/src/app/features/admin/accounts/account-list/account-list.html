@@ -55,7 +55,7 @@
         <option value="LOCKED">LOCKED</option>
       </select>
     </div>
-    
+
     @if (errorMessage()) {
       <p class="error-banner" role="alert">{{ errorMessage() }}</p>
     } @else if (loading()) {
@@ -66,16 +66,16 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
+            <th>STT</th>
             <th>Tên</th>
             <th>Trạng thái</th>
             <th>Hồ sơ</th>
           </tr>
         </thead>
         <tbody>
-          @for (item of accounts(); track item.id) {
+          @for (item of accounts(); track item.id; let idx = $index) {
             <tr>
-              <td>#{{ item.id }}</td>
+              <td>{{ idx + 1 }}</td>
               <td><strong>{{ item.full_name }}</strong></td>
               <td>
                 <span

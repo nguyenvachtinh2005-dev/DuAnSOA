@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -10,10 +9,12 @@ const app = express();
 
 app.use(cors({
     origin: [
+        'http://localhost:4200',
+        'http://127.0.0.1:4200',
         'http://localhost:5500',
         'http://127.0.0.1:5500'
     ],
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
