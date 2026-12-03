@@ -28,9 +28,21 @@
           <tr>
             <td><strong>{{ rec.full_name }}</strong></td>
             <td>{{ rec.relationship }}</td>
-            <td>{{ rec.date_of_birth || '—' }}</td>
+            <td>{{ formatDateOnly(rec.date_of_birth) }}</td>
             <td>{{ formatGender(rec.gender) }}</td>
-            <td>{{ rec.medical_notes || '—' }}</td>
+            <td>
+              @if (rec.medical_notes) {
+                <button
+                  type="button"
+                  class="btn-action-smooth"
+                  (click)="openMedicalNotes(rec)"
+                >
+                  Xem
+                </button>
+              } @else {
+                <span>—</span>
+              }
+            </td>
             <td>
               <div>{{ rec.emergency_contact_name || '—' }}</div>
               <small>{{ rec.emergency_contact_phone || '' }}</small>
@@ -57,6 +69,30 @@
         }
       </tbody>
     </table>
+  }
+
+  @if (viewingMedicalRecipient(); as medicalTarget) {
+    <div class="doc-modal-backdrop" (click)="closeMedicalNotes()">
+      <div class="doc-modal" (click)="$event.stopPropagation()">
+        <div class="doc-modal__head">
+          <div>
+            <h3>Ghi chú y tế: {{ medicalTarget.full_name }}</h3>
+            <p>Quan hệ: {{ medicalTarget.relationship || '—' }}</p>
+          </div>
+          <button type="button" class="doc-modal__close" (click)="closeMedicalNotes()">×</button>
+        </div>
+
+        <div class="profile-detail">
+          <p>{{ medicalTarget.medical_notes || 'Không có ghi chú y tế.' }}</p>
+        </div>
+
+        <div class="doc-modal__footer">
+          <button type="button" class="btn-action-smooth" (click)="closeMedicalNotes()">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
   }
 
   @if (popupOpen()) {

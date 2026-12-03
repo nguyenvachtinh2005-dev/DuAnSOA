@@ -14,7 +14,7 @@ export class Auth {
   private readonly http = inject(HttpClient);
 
   // Đi qua API Gateway (đổi sang '/api/gateway/auth' hoặc base URL gateway nếu cần)
-  private readonly apiUrl = '/api/auth';
+  private readonly apiUrl = 'http://localhost:3000/api/auth';
   private readonly tokenKey = 'soa_admin_token';
   private readonly roleKey = 'soa_admin_role';
 

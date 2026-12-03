@@ -21,6 +21,7 @@ export class CareRecipients {
 
   readonly popupOpen = signal(false);
   readonly editingRecipient = signal<CareRecipientItem | null>(null);
+  readonly viewingMedicalRecipient = signal<CareRecipientItem | null>(null);
   readonly formError = signal<string | null>(null);
 
   readonly editFullName = signal('');
@@ -42,6 +43,22 @@ export class CareRecipients {
       default:
         return '—';
     }
+  }
+
+  formatDateOnly(value?: string | null): string {
+    if (!value) return '—';
+    const datePart = value.slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+    if (!match) return datePart;
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+
+  openMedicalNotes(item: CareRecipientItem): void {
+    this.viewingMedicalRecipient.set(item);
+  }
+
+  closeMedicalNotes(): void {
+    this.viewingMedicalRecipient.set(null);
   }
 
   openAddPopup(): void {

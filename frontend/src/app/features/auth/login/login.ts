@@ -97,7 +97,11 @@ export class Login implements OnDestroy {
 
         const data = this.auth.extractLoginData(res);
         const role = (data?.role ?? data?.user?.role ?? '').toUpperCase();
-        const accountStatus = (data?.user?.account_status ?? '').toUpperCase();
+        const accountStatus = (
+          data?.user?.account_status ??
+          (data?.user as { account_status?: string } | undefined)?.account_status ??
+          ''
+        ).toUpperCase();
         const token = data?.token ?? data?.accessToken ?? '';
 
         if (role && role !== 'ADMIN') {
