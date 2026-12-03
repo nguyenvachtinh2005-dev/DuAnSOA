@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet } from '@angular/router';
 import { Header } from '../header/header';
 import { Sidebar } from '../sidebar/sidebar';
-import { Auth } from '../../../core/services/auth';
+import { Auth } from '../../../core/services/auth.services/auth';
 
 @Component({
   selector: 'app-admin-layout',

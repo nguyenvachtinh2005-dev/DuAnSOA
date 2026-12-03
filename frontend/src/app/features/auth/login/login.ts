@@ -2,7 +2,7 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Auth } from '../../../core/services/auth';
+import { Auth } from '../../../core/services/auth.services/auth';
 import { ApiErrorResponse } from '../../../core/models/api.model';
 import { PasswordToggle } from '../../../shared/components/password-toggle/password-toggle';
 import { validateEmailValue } from '../../../shared/utils/email-validator';
@@ -97,7 +97,11 @@ export class Login implements OnDestroy {
 
         const data = this.auth.extractLoginData(res);
         const role = (data?.role ?? data?.user?.role ?? '').toUpperCase();
-        const accountStatus = (data?.user?.account_status ?? '').toUpperCase();
+        const accountStatus = (
+          data?.user?.account_status ??
+          (data?.user as { account_status?: string } | undefined)?.account_status ??
+          ''
+        ).toUpperCase();
         const token = data?.token ?? data?.accessToken ?? '';
 
         if (role && role !== 'ADMIN') {

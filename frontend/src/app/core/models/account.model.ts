@@ -2,7 +2,7 @@
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 
-export interface AdminProfile {
+export interface AccountProfile {
   user_id: number;
   full_name: string;
   phone?: string | null;
@@ -13,3 +13,10 @@ export interface AdminProfile {
   role?: UserRole;
   account_status?: AccountStatus;
 }
+
+export type UpdateAccountProfilePayload = Partial<
+  Pick<
+    AccountProfile,
+    'full_name' | 'phone' | 'date_of_birth' | 'gender' | 'avatar_url'
+  >
+>;
