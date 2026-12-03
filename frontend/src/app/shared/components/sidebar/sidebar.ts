@@ -14,7 +14,6 @@ const DEFAULT_ADMIN_NAV_ITEMS: SidebarNavItem[] = [
   { label: 'Quản lý tài khoản', route: '/admin/accounts', icon: '👥' },
   { label: 'Quản lý đơn', route: '/admin/orders', icon: '📋' },
   { label: 'Thống kê & báo cáo', route: '/admin/reports', icon: '📊' },
-  { label: 'Hồ sơ admin', route: '/admin/profile', icon: '⚙️' },
 ];
 
 @Component({
