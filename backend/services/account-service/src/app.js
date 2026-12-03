@@ -12,7 +12,16 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Kiểm tra trạng thái Account Service
+// Health check
+app.get('/health', (req, res) => {
+    return res.status(200).json({
+        success: true,
+        message: 'Account Service đang hoạt động!',
+        service: 'account-service',
+        port: Number(process.env.PORT) || 3002
+    });
+});
+
 app.get('/api/accounts/health', (req, res) => {
     return res.status(200).json({
         success: true,

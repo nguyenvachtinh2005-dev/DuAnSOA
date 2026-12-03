@@ -12,7 +12,12 @@ async function startServer() {
         console.log('MySQL Account Service kết nối thành công!');
 
         app.listen(PORT, () => {
-            console.log(`Account Service: http://localhost:${PORT}`);
+            console.log('================================');
+            console.log('ACCOUNT SERVICE');
+            console.log(`Server: http://localhost:${PORT}`);
+            console.log(`Health: http://localhost:${PORT}/health`);
+            console.log('Database: Connected');
+            console.log('================================');
         });
     } catch (error) {
         console.error('Không thể kết nối MySQL:', error.message);

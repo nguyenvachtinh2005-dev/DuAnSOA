@@ -23,6 +23,19 @@ async function ensureProfileExists(userId) {
 
 // ==================== USER PROFILE ====================
 
+async function getUserNameById(userId) {
+    const [rows] = await db.execute(
+        'SELECT user_id, full_name FROM user_profiles WHERE user_id = ?',
+        [userId]
+    );
+
+    if (rows.length === 0) {
+        return null;
+    }
+
+    return rows[0].full_name;
+}
+
 async function getProfile(userId) {
     const [rows] = await db.execute(
         `SELECT user_id, full_name, phone, date_of_birth,
@@ -450,6 +463,7 @@ async function deleteAddress(userId, addressId) {
 }
 
 module.exports = {
+    getUserNameById,
     getProfile,
     updateProfile,
     getRecipients,
