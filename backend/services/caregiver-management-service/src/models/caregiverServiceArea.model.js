@@ -52,6 +52,31 @@ class CaregiverServiceAreaModel {
     return this.findById(result.insertId);
   }
 
+  static async updateById(id, data) {
+    const allowedFields = ['province', 'district'];
+    const updates = [];
+    const params = [];
+
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(data, field)) {
+        updates.push(`${field} = ?`);
+        params.push(data[field]);
+      }
+    }
+
+    if (updates.length === 0) {
+      return this.findById(id);
+    }
+
+    params.push(id);
+    await db.execute(
+      `UPDATE caregiver_service_areas SET ${updates.join(', ')} WHERE id = ?`,
+      params
+    );
+
+    return this.findById(id);
+  }
+
   static async deleteById(id) {
     const [result] = await db.execute(
       'DELETE FROM caregiver_service_areas WHERE id = ?',
