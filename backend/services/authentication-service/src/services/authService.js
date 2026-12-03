@@ -1,4 +1,3 @@
-
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -125,8 +124,93 @@ async function getCurrentUser(userId) {
     };
 }
 
+async function getAccountsByRole({ role, status }) {
+    const allowedRoles = ['CUSTOMER', 'CAREGIVER', 'ADMIN'];
+    const allowedStatuses = ['ACTIVE', 'LOCKED', 'PENDING'];
+
+    const conditions = [];
+    const params = [];
+
+    if (role) {
+        if (!allowedRoles.includes(role)) {
+            throw new Error('Vai trò tài khoản không hợp lệ.');
+        }
+        conditions.push('role = ?');
+        params.push(role);
+    }
+
+    if (status && status !== 'ALL') {
+        if (!allowedStatuses.includes(status)) {
+            throw new Error('Trạng thái tài khoản không hợp lệ.');
+        }
+        conditions.push('account_status = ?');
+        params.push(status);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const [rows] = await db.execute(
+        `SELECT id, email, role, account_status, email_verified,
+                last_login_at, created_at
+         FROM user_credentials
+         ${whereClause}
+         ORDER BY id DESC`,
+        params
+    );
+
+    return rows.map((row) => ({
+        id: row.id,
+        email: row.email,
+        role: row.role,
+        account_status: row.account_status,
+        email_verified: Boolean(row.email_verified),
+        last_login_at: row.last_login_at,
+        created_at: row.created_at
+    }));
+}
+
+async function updateAccountStatus(accountId, accountStatus) {
+    const allowedStatuses = ['ACTIVE', 'LOCKED', 'PENDING'];
+    if (!allowedStatuses.includes(accountStatus)) {
+        throw new Error('Trạng thái tài khoản không hợp lệ.');
+    }
+
+    const [users] = await db.execute(
+        'SELECT id FROM user_credentials WHERE id = ?',
+        [accountId]
+    );
+
+    if (users.length === 0) {
+        throw new Error('Không tìm thấy tài khoản.');
+    }
+
+    await db.execute(
+        'UPDATE user_credentials SET account_status = ? WHERE id = ?',
+        [accountStatus, accountId]
+    );
+
+    return {
+        id: Number(accountId),
+        account_status: accountStatus
+    };
+}
+
+async function deleteAccount(accountId) {
+    const [result] = await db.execute(
+        'DELETE FROM user_credentials WHERE id = ?',
+        [accountId]
+    );
+
+    if (result.affectedRows === 0) {
+        throw new Error('Không tìm thấy tài khoản.');
+    }
+}
+
 module.exports = {
     register,
     login,
-    getCurrentUser
+    getCurrentUser,
+    getAccountsByRole,
+    updateAccountStatus,
+    deleteAccount
 };
