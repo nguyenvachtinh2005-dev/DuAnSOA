@@ -12,20 +12,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = HomeCarePrimaryDark,
+    onPrimary = HomeCareDark,
+    primaryContainer = HomeCareDark,
+    onPrimaryContainer = HomeCarePrimarySoft,
+    secondary = HomeCareAccent,
+    onSecondary = HomeCareDark,
+    tertiary = HomeCareGoldBadge,
+    onTertiary = HomeCareDark,
+    background = HomeCareBackgroundDark,
+    surface = HomeCareSurfaceDark,
+    surfaceVariant = HomeCareSurfaceDark,
+    onBackground = HomeCareTextOnDark,
+    onSurface = HomeCareTextOnDark,
+    onSurfaceVariant = HomeCareMutedOnDark,
+    outlineVariant = HomeCareBorderDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = TealPrimary,
-    onPrimary = Color.White,
+    primary = Purple40,
     secondary = PurpleGrey40,
-    tertiary = Pink40,
-    background = SoftMintBg,
-    surface = CardSurface,
-    onSurface = TextDark,
-    onSurfaceVariant = TextMuted
+    tertiary = Pink40
 
     /* Other default colors to override
     background = Color(0xFFFFFBFE),
@@ -42,7 +49,7 @@ private val LightColorScheme = lightColorScheme(
 fun CustomerappTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
