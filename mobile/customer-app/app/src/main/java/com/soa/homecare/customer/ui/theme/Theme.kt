@@ -1,6 +1,5 @@
 package com.soa.homecare.customer.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -9,35 +8,49 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = HomeCarePrimaryDark,
+    onPrimary = HomeCareDark,
+    primaryContainer = HomeCareDark,
+    onPrimaryContainer = HomeCarePrimarySoft,
+    secondary = HomeCareAccent,
+    onSecondary = HomeCareDark,
+    tertiary = HomeCareGoldBadge,
+    onTertiary = HomeCareDark,
+    background = HomeCareBackgroundDark,
+    surface = HomeCareSurfaceDark,
+    surfaceVariant = HomeCareSurfaceDark,
+    onBackground = HomeCareTextOnDark,
+    onSurface = HomeCareTextOnDark,
+    onSurfaceVariant = HomeCareMutedOnDark,
+    outlineVariant = HomeCareBorderDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = HomeCarePrimary,
     onPrimary = Color.White,
-    onSecondary = Color.White,
+    primaryContainer = HomeCarePrimarySoft,
+    onPrimaryContainer = HomeCarePrimary,
+    secondary = HomeCareAccent,
+    onSecondary = HomeCarePrimary,
+    tertiary = HomeCareGoldBadge,
     onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    background = HomeCareBackground,
+    surface = HomeCareSurface,
+    surfaceVariant = HomeCareSurfaceVariant,
+    onBackground = HomeCareTextPrimary,
+    onSurface = HomeCareTextPrimary,
+    onSurfaceVariant = HomeCareTextMuted,
+    outlineVariant = HomeCareBorder
 )
 
 @Composable
 fun CustomerappTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
