@@ -30,26 +30,28 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = HomeCarePrimary,
     onPrimary = Color.White,
-    onSecondary = Color.White,
+    primaryContainer = HomeCarePrimarySoft,
+    onPrimaryContainer = HomeCarePrimary,
+    secondary = HomeCareAccent,
+    onSecondary = HomeCarePrimary,
+    tertiary = HomeCareGoldBadge,
     onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    background = HomeCareBackground,
+    surface = HomeCareSurface,
+    surfaceVariant = HomeCareSurfaceVariant,
+    onBackground = HomeCareTextPrimary,
+    onSurface = HomeCareTextPrimary,
+    onSurfaceVariant = HomeCareTextMuted,
+    outlineVariant = HomeCareBorder
 )
 
 @Composable
 fun CustomerappTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

@@ -14,54 +14,57 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.soa.homecare.customer.core.ui.components.LoadingBox
-import com.soa.homecare.customer.ui.theme.CardSurface
+import com.soa.homecare.customer.core.ui.components.PasswordTextField
 import com.soa.homecare.customer.ui.theme.CustomerappTheme
-import com.soa.homecare.customer.ui.theme.IndigoAccent
-import com.soa.homecare.customer.ui.theme.InputBorder
-import com.soa.homecare.customer.ui.theme.InputFill
-import com.soa.homecare.customer.ui.theme.SoftMintBg
-import com.soa.homecare.customer.ui.theme.SoftSkyBg
-import com.soa.homecare.customer.ui.theme.TealPrimary
-import com.soa.homecare.customer.ui.theme.TealPrimaryDark
-import com.soa.homecare.customer.ui.theme.TextDark
-import com.soa.homecare.customer.ui.theme.TextMuted
+import com.soa.homecare.customer.ui.theme.HomeCareAccent
+import com.soa.homecare.customer.ui.theme.HomeCareBackground
+import com.soa.homecare.customer.ui.theme.HomeCareBorder
+import com.soa.homecare.customer.ui.theme.HomeCareDark
+import com.soa.homecare.customer.ui.theme.HomeCarePrimary
+import com.soa.homecare.customer.ui.theme.HomeCarePrimarySoft
+import com.soa.homecare.customer.ui.theme.HomeCareSurface
+import com.soa.homecare.customer.ui.theme.HomeCareSurfaceVariant
+import com.soa.homecare.customer.ui.theme.HomeCareTextMuted
+import com.soa.homecare.customer.ui.theme.HomeCareTextPrimary
 
 @Composable
 fun LoginScreen(
     uiState: LoginUiState,
     onIdentifierChange: (String) -> Unit,
+    onIdentifierBlur: () -> Unit = {},
     onPasswordChange: (String) -> Unit,
+    onPasswordBlur: () -> Unit = {},
     onTogglePasswordVisibility: () -> Unit,
     onLoginClick: () -> Unit,
     onRegisterClick: () -> Unit = {},
@@ -78,10 +81,23 @@ fun LoginScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            SoftMintBg,
-            Color(0xFFF6FBF9),
-            SoftSkyBg
+            HomeCarePrimarySoft,
+            HomeCareBackground,
+            HomeCareSurfaceVariant
         )
+    )
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = HomeCareSurfaceVariant,
+        unfocusedContainerColor = HomeCareSurfaceVariant,
+        errorContainerColor = HomeCareSurfaceVariant,
+        focusedBorderColor = HomeCarePrimary,
+        unfocusedBorderColor = HomeCareBorder,
+        errorBorderColor = HomeCareBorder,
+        focusedTextColor = HomeCareTextPrimary,
+        unfocusedTextColor = HomeCareTextPrimary,
+        errorTextColor = HomeCareTextPrimary,
+        cursorColor = HomeCarePrimary
     )
 
     Box(
@@ -99,9 +115,9 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = CardSurface),
+                colors = CardDefaults.cardColors(containerColor = HomeCareSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))
+                border = BorderStroke(1.dp, HomeCareBorder)
             ) {
                 Column(
                     modifier = Modifier
@@ -114,15 +130,15 @@ fun LoginScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    colors = listOf(TealPrimary, IndigoAccent)
+                                    colors = listOf(HomeCarePrimary, HomeCareDark)
                                 )
                             )
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "HealBooking",
-                            color = Color.White,
+                            text = "Home Care",
+                            color = HomeCareAccent,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -134,20 +150,22 @@ fun LoginScreen(
                         text = "Đăng nhập",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextDark,
+                        color = HomeCareTextPrimary,
                         textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Chào mừng bạn đến với hệ thống đặt lịch khám bệnh trực tuyến",
+                        text = "Chào mừng bạn đến với hệ thống đặt lịch chăm sóc sức khỏe tại nhà",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted,
+                        color = HomeCareTextMuted,
                         textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
+
+                    var wasEmailFocused by remember { mutableStateOf(false) }
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -157,7 +175,7 @@ fun LoginScreen(
                             text = "Email",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextDark
+                            color = HomeCareTextPrimary
                         )
                         OutlinedTextField(
                             value = uiState.identifier,
@@ -165,81 +183,46 @@ fun LoginScreen(
                             placeholder = {
                                 Text(
                                     text = "Nhập địa chỉ email",
-                                    color = TextMuted.copy(alpha = 0.75f)
+                                    color = HomeCareTextMuted.copy(alpha = 0.75f)
                                 )
                             },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = InputFill,
-                                unfocusedContainerColor = InputFill,
-                                focusedBorderColor = TealPrimary,
-                                unfocusedBorderColor = InputBorder,
-                                focusedTextColor = TextDark,
-                                unfocusedTextColor = TextDark,
-                                cursorColor = TealPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            colors = fieldColors,
+                            modifier = Modifier
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        wasEmailFocused = true
+                                    } else if (wasEmailFocused) {
+                                        wasEmailFocused = false
+                                        onIdentifierBlur()
+                                    }
+                                }
+                                .fillMaxWidth()
                         )
+                        if (uiState.emailError != null) {
+                            Text(
+                                text = uiState.emailError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Mật khẩu",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextDark
-                        )
-                        OutlinedTextField(
-                            value = uiState.password,
-                            onValueChange = onPasswordChange,
-                            placeholder = {
-                                Text(
-                                    text = "Nhập mật khẩu",
-                                    color = TextMuted.copy(alpha = 0.75f)
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            visualTransformation = if (uiState.isPasswordVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = onTogglePasswordVisibility) {
-                                    Icon(
-                                        imageVector = if (uiState.isPasswordVisible) {
-                                            Icons.Filled.VisibilityOff
-                                        } else {
-                                            Icons.Filled.Visibility
-                                        },
-                                        tint = TextMuted,
-                                        contentDescription = if (uiState.isPasswordVisible) {
-                                            "Ẩn mật khẩu"
-                                        } else {
-                                            "Hiện mật khẩu"
-                                        }
-                                    )
-                                }
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = InputFill,
-                                unfocusedContainerColor = InputFill,
-                                focusedBorderColor = TealPrimary,
-                                unfocusedBorderColor = InputBorder,
-                                focusedTextColor = TextDark,
-                                unfocusedTextColor = TextDark,
-                                cursorColor = TealPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    PasswordTextField(
+                        label = "Mật khẩu",
+                        value = uiState.password,
+                        placeholder = "Nhập mật khẩu",
+                        isVisible = uiState.isPasswordVisible,
+                        onValueChange = onPasswordChange,
+                        onToggleVisibility = onTogglePasswordVisibility,
+                        fieldColors = fieldColors,
+                        errorText = uiState.passwordError,
+                        onFocusLost = onPasswordBlur
+                    )
 
                     if (uiState.errorMessage != null) {
                         Spacer(modifier = Modifier.height(10.dp))
@@ -258,7 +241,7 @@ fun LoginScreen(
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(vertical = 13.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = TealPrimary,
+                            containerColor = HomeCarePrimary,
                             contentColor = Color.White
                         ),
                         modifier = Modifier
@@ -275,12 +258,12 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     val registerText = buildAnnotatedString {
-                        withStyle(SpanStyle(color = TextMuted)) {
+                        withStyle(SpanStyle(color = HomeCareTextMuted)) {
                             append("Chưa có tài khoản? ")
                         }
                         withStyle(
                             SpanStyle(
-                                color = TealPrimaryDark,
+                                color = HomeCareDark,
                                 fontWeight = FontWeight.SemiBold
                             )
                         ) {

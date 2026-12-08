@@ -15,61 +15,68 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.soa.homecare.customer.core.ui.components.DatePickerField
 import com.soa.homecare.customer.core.ui.components.LoadingBox
-import com.soa.homecare.customer.ui.theme.CardSurface
+import com.soa.homecare.customer.core.ui.components.PasswordTextField
+import com.soa.homecare.customer.core.validation.InputValidators
 import com.soa.homecare.customer.ui.theme.CustomerappTheme
-import com.soa.homecare.customer.ui.theme.IndigoAccent
-import com.soa.homecare.customer.ui.theme.InputBorder
-import com.soa.homecare.customer.ui.theme.InputFill
-import com.soa.homecare.customer.ui.theme.SoftMintBg
-import com.soa.homecare.customer.ui.theme.SoftSkyBg
-import com.soa.homecare.customer.ui.theme.TealPrimary
-import com.soa.homecare.customer.ui.theme.TealPrimaryDark
-import com.soa.homecare.customer.ui.theme.TextDark
-import com.soa.homecare.customer.ui.theme.TextMuted
+import com.soa.homecare.customer.ui.theme.HomeCareAccent
+import com.soa.homecare.customer.ui.theme.HomeCareBackground
+import com.soa.homecare.customer.ui.theme.HomeCareBorder
+import com.soa.homecare.customer.ui.theme.HomeCareDark
+import com.soa.homecare.customer.ui.theme.HomeCarePrimary
+import com.soa.homecare.customer.ui.theme.HomeCarePrimarySoft
+import com.soa.homecare.customer.ui.theme.HomeCareSurface
+import com.soa.homecare.customer.ui.theme.HomeCareSurfaceVariant
+import com.soa.homecare.customer.ui.theme.HomeCareTextMuted
+import com.soa.homecare.customer.ui.theme.HomeCareTextPrimary
 
 @Composable
 fun RegisterScreen(
     uiState: RegisterUiState,
     onFullNameChange: (String) -> Unit,
     onEmailChange: (String) -> Unit,
+    onEmailBlur: () -> Unit = {},
     onPhoneChange: (String) -> Unit,
+    onPhoneBlur: () -> Unit = {},
     onDateOfBirthChange: (String) -> Unit,
     onGenderSelect: (GenderOption?) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onPasswordBlur: () -> Unit = {},
     onConfirmPasswordChange: (String) -> Unit,
+    onConfirmPasswordBlur: () -> Unit = {},
     onTogglePasswordVisibility: () -> Unit,
     onToggleConfirmPasswordVisibility: () -> Unit,
     onRegisterClick: () -> Unit,
@@ -87,20 +94,23 @@ fun RegisterScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            SoftMintBg,
-            Color(0xFFF6FBF9),
-            SoftSkyBg
+            HomeCarePrimarySoft,
+            HomeCareBackground,
+            HomeCareSurfaceVariant
         )
     )
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = InputFill,
-        unfocusedContainerColor = InputFill,
-        focusedBorderColor = TealPrimary,
-        unfocusedBorderColor = InputBorder,
-        focusedTextColor = TextDark,
-        unfocusedTextColor = TextDark,
-        cursorColor = TealPrimary
+        focusedContainerColor = HomeCareSurfaceVariant,
+        unfocusedContainerColor = HomeCareSurfaceVariant,
+        errorContainerColor = HomeCareSurfaceVariant,
+        focusedBorderColor = HomeCarePrimary,
+        unfocusedBorderColor = HomeCareBorder,
+        errorBorderColor = HomeCareBorder,
+        focusedTextColor = HomeCareTextPrimary,
+        unfocusedTextColor = HomeCareTextPrimary,
+        errorTextColor = HomeCareTextPrimary,
+        cursorColor = HomeCarePrimary
     )
 
     Box(
@@ -118,9 +128,9 @@ fun RegisterScreen(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = CardSurface),
+                colors = CardDefaults.cardColors(containerColor = HomeCareSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))
+                border = BorderStroke(1.dp, HomeCareBorder)
             ) {
                 Column(
                     modifier = Modifier
@@ -133,15 +143,15 @@ fun RegisterScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    colors = listOf(TealPrimary, IndigoAccent)
+                                    colors = listOf(HomeCarePrimary, HomeCareDark)
                                 )
                             )
                             .padding(horizontal = 18.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "HealBooking",
-                            color = Color.White,
+                            text = "Home Care",
+                            color = HomeCareAccent,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -153,7 +163,7 @@ fun RegisterScreen(
                         text = "Đăng ký tài khoản",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = TextDark,
+                        color = HomeCareTextPrimary,
                         textAlign = TextAlign.Center
                     )
 
@@ -162,7 +172,7 @@ fun RegisterScreen(
                     Text(
                         text = "Tạo tài khoản khách hàng để đặt lịch chăm sóc sức khỏe",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextMuted,
+                        color = HomeCareTextMuted,
                         textAlign = TextAlign.Center
                     )
 
@@ -183,7 +193,10 @@ fun RegisterScreen(
                         value = uiState.email,
                         placeholder = "Nhập địa chỉ email",
                         onValueChange = onEmailChange,
-                        fieldColors = fieldColors
+                        onFocusLost = onEmailBlur,
+                        fieldColors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        errorText = uiState.emailError
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -191,19 +204,25 @@ fun RegisterScreen(
                     LabeledField(
                         label = "Số điện thoại",
                         value = uiState.phone,
-                        placeholder = "Nhập số điện thoại",
-                        onValueChange = onPhoneChange,
-                        fieldColors = fieldColors
+                        placeholder = "Nhập số điện thoại (VD: 0912345678)",
+                        onValueChange = { raw ->
+                            onPhoneChange(InputValidators.PhoneFieldValidator.filterDigitsOnly(raw))
+                        },
+                        onFocusLost = onPhoneBlur,
+                        fieldColors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        errorText = uiState.phoneError
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    LabeledField(
+                    DatePickerField(
                         label = "Ngày sinh",
                         value = uiState.dateOfBirth,
-                        placeholder = "YYYY-MM-DD (VD: 1998-06-15)",
+                        placeholder = "Chọn ngày",
                         onValueChange = onDateOfBirthChange,
-                        fieldColors = fieldColors
+                        fieldColors = fieldColors,
+                        allowFutureDates = false
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -216,7 +235,7 @@ fun RegisterScreen(
                             text = "Giới tính",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextDark
+                            color = HomeCareTextPrimary
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -231,10 +250,10 @@ fun RegisterScreen(
                                     },
                                     label = { Text(option.label) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = TealPrimary.copy(alpha = 0.14f),
-                                        selectedLabelColor = TealPrimaryDark,
-                                        containerColor = InputFill,
-                                        labelColor = TextDark
+                                        selectedContainerColor = HomeCarePrimarySoft,
+                                        selectedLabelColor = HomeCareDark,
+                                        containerColor = HomeCareSurfaceVariant,
+                                        labelColor = HomeCareTextPrimary
                                     )
                                 )
                             }
@@ -243,26 +262,30 @@ fun RegisterScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    PasswordField(
+                    PasswordTextField(
                         label = "Mật khẩu",
                         value = uiState.password,
                         placeholder = "Nhập mật khẩu (tối thiểu 6 ký tự)",
                         isVisible = uiState.isPasswordVisible,
                         onValueChange = onPasswordChange,
                         onToggleVisibility = onTogglePasswordVisibility,
-                        fieldColors = fieldColors
+                        fieldColors = fieldColors,
+                        errorText = uiState.passwordError,
+                        onFocusLost = onPasswordBlur
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    PasswordField(
+                    PasswordTextField(
                         label = "Xác nhận mật khẩu",
                         value = uiState.confirmPassword,
                         placeholder = "Nhập lại mật khẩu",
                         isVisible = uiState.isConfirmPasswordVisible,
                         onValueChange = onConfirmPasswordChange,
                         onToggleVisibility = onToggleConfirmPasswordVisibility,
-                        fieldColors = fieldColors
+                        fieldColors = fieldColors,
+                        errorText = uiState.confirmPasswordError,
+                        onFocusLost = onConfirmPasswordBlur
                     )
 
                     if (uiState.errorMessage != null) {
@@ -282,7 +305,7 @@ fun RegisterScreen(
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(vertical = 13.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = TealPrimary,
+                            containerColor = HomeCarePrimary,
                             contentColor = Color.White
                         ),
                         modifier = Modifier
@@ -299,12 +322,12 @@ fun RegisterScreen(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     val loginText = buildAnnotatedString {
-                        withStyle(SpanStyle(color = TextMuted)) {
+                        withStyle(SpanStyle(color = HomeCareTextMuted)) {
                             append("Đã có tài khoản? ")
                         }
                         withStyle(
                             SpanStyle(
-                                color = TealPrimaryDark,
+                                color = HomeCareDark,
                                 fontWeight = FontWeight.SemiBold
                             )
                         ) {
@@ -330,54 +353,23 @@ private fun LabeledField(
     value: String,
     placeholder: String,
     onValueChange: (String) -> Unit,
-    fieldColors: androidx.compose.material3.TextFieldColors
+    fieldColors: androidx.compose.material3.TextFieldColors,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    errorText: String? = null,
+    onFocusLost: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = TextDark
-        )
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = {
-                Text(
-                    text = placeholder,
-                    color = TextMuted.copy(alpha = 0.75f)
-                )
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
+    var wasFocused by remember { mutableStateOf(false) }
 
-@Composable
-private fun PasswordField(
-    label: String,
-    value: String,
-    placeholder: String,
-    isVisible: Boolean,
-    onValueChange: (String) -> Unit,
-    onToggleVisibility: () -> Unit,
-    fieldColors: androidx.compose.material3.TextFieldColors
-) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = TextDark
+            color = HomeCareTextPrimary
         )
         OutlinedTextField(
             value = value,
@@ -385,32 +377,31 @@ private fun PasswordField(
             placeholder = {
                 Text(
                     text = placeholder,
-                    color = TextMuted.copy(alpha = 0.75f)
+                    color = HomeCareTextMuted.copy(alpha = 0.75f)
                 )
             },
             singleLine = true,
+            keyboardOptions = keyboardOptions,
             shape = RoundedCornerShape(10.dp),
-            visualTransformation = if (isVisible) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            trailingIcon = {
-                IconButton(onClick = onToggleVisibility) {
-                    Icon(
-                        imageVector = if (isVisible) {
-                            Icons.Filled.VisibilityOff
-                        } else {
-                            Icons.Filled.Visibility
-                        },
-                        tint = TextMuted,
-                        contentDescription = if (isVisible) "Ẩn mật khẩu" else "Hiện mật khẩu"
-                    )
-                }
-            },
             colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        wasFocused = true
+                    } else if (wasFocused) {
+                        wasFocused = false
+                        onFocusLost?.invoke()
+                    }
+                }
+                .fillMaxWidth()
         )
+        if (errorText != null) {
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 }
 
