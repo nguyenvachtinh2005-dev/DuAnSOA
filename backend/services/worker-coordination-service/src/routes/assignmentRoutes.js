@@ -46,6 +46,8 @@ router.patch(
     assignmentController.rejectAssignment
 );
 
+router.patch('/:id/progress', authorizeRoles('CAREGIVER'), assignmentController.updateProgress);
+
 router.patch(
     '/:id/cancel',
     authorizeRoles('ADMIN'),

@@ -147,7 +147,7 @@ async function checkConfirmedShifts(connection, caregiverId, current, updated) {
      FROM booking_assignments a
      JOIN bookings b ON b.id = a.booking_id
      WHERE a.caregiver_id = ? AND a.assignment_status = 'ACCEPTED'
-       AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS')
+       AND b.booking_status IN ('PENDING', 'CONFIRMED', 'IN_PROGRESS')
        AND (${conflicts.join(' OR ')})
      LIMIT 1`,
     params

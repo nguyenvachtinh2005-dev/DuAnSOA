@@ -108,6 +108,32 @@ async function rejectAssignment(req, res, next) {
     }
 }
 
+async function updateProgress(req, res, next) {
+    try {
+        const id = Number(req.params.id);
+        const { status, care_content, health_condition, caregiver_note } = req.body || {};
+        if (!Number.isSafeInteger(id) || id <= 0 ||
+            !['IN_PROGRESS', 'COMPLETED'].includes(status) ||
+            [care_content, health_condition, caregiver_note].some(value => value != null && typeof value !== 'string') ||
+            (status === 'COMPLETED' && !care_content?.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: 'Trạng thái hoặc nội dung chăm sóc không hợp lệ.'
+            });
+        }
+
+        const data = await assignmentService.updateProgress(id, req.user.id, {
+            status,
+            careContent: care_content?.trim(),
+            healthCondition: health_condition?.trim() || null,
+            caregiverNote: caregiver_note?.trim() || null
+        });
+        res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
 async function cancelAssignment(req, res, next) {
     try {
         const assignment = await assignmentService.cancelAssignment(
@@ -132,5 +158,6 @@ module.exports = {
     getAssignmentById,
     acceptAssignment,
     rejectAssignment,
+    updateProgress,
     cancelAssignment
 };

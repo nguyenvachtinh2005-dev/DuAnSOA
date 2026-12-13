@@ -356,7 +356,7 @@ async function respondAssignment(id, caregiverUserId, status, note) {
             const [conflicts] = await connection.execute(
                 `SELECT a.id FROM booking_assignments a JOIN bookings b ON b.id = a.booking_id
                  WHERE a.caregiver_id = ? AND a.id <> ? AND a.assignment_status = 'ACCEPTED'
-                   AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS')
+                   AND b.booking_status IN ('PENDING', 'CONFIRMED', 'IN_PROGRESS')
                    AND b.scheduled_start < ? AND b.scheduled_end > ? LIMIT 1`,
                 [caregiver.id, id, booking.scheduled_end, booking.scheduled_start]
             );
@@ -370,6 +370,36 @@ async function respondAssignment(id, caregiverUserId, status, note) {
              WHERE id = ?`,
             [status, note?.trim() || null, id]
         );
+    });
+}
+
+async function updateProgress(id, caregiverUserId, progress) {
+    return withLockedAssignment(id, async (connection, booking, caregiver, assignment) => {
+        if (Number(caregiver.user_id) !== Number(caregiverUserId)) {
+            throw createError('Bạn không có quyền cập nhật ca chăm sóc này.', 403);
+        }
+        const nextStatus = { PENDING: 'IN_PROGRESS', CONFIRMED: 'IN_PROGRESS', IN_PROGRESS: 'COMPLETED' }[booking.booking_status];
+        if (assignment.assignment_status !== 'ACCEPTED' || nextStatus !== progress.status) {
+            throw createError('Không thể chuyển trạng thái ca chăm sóc ở bước này.', 409);
+        }
+        if (booking.booking_status === 'PENDING') {
+            await setBookingStatus(connection, booking, 'CONFIRMED', caregiverUserId, null);
+            booking.booking_status = 'CONFIRMED';
+        }
+
+        if (progress.status === 'COMPLETED') {
+            await connection.execute(
+                `INSERT INTO care_sessions
+                    (booking_id, assignment_id, caregiver_id, actual_start, actual_end,
+                     care_content, health_condition, caregiver_note)
+                 VALUES (?, ?, ?, (SELECT changed_at FROM booking_status_history
+                    WHERE booking_id = ? AND new_status = 'IN_PROGRESS'
+                    ORDER BY id DESC LIMIT 1), NOW(), ?, ?, ?)`,
+                [booking.id, id, caregiver.id, booking.id, progress.careContent,
+                    progress.healthCondition, progress.caregiverNote]
+            );
+        }
+        await setBookingStatus(connection, booking, progress.status, caregiverUserId, null);
     });
 }
 
@@ -396,5 +426,6 @@ module.exports = {
     getAssignmentById,
     getAssignments,
     respondAssignment,
+    updateProgress,
     cancelAssignment
 };
