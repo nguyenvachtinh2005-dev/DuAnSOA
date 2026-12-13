@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -113,7 +114,7 @@ fun CaregiverScheduleScreen(state: ScheduleState, vm: CaregiverScheduleViewModel
             val draft = state.draft
             if (draft == null) {
                 Button(onClick = { vm.edit(WorkSchedule(0, LocalDate.now().toString(), "", "", "AVAILABLE", null)) }) {
-                    Text("Thêm lịch")
+                    Text("Thêm khung giờ")
                 }
                 if (result.data.isEmpty()) Text("Bạn chưa có lịch làm việc.")
                 result.data.forEach { schedule ->
@@ -136,6 +137,21 @@ fun CaregiverScheduleScreen(state: ScheduleState, vm: CaregiverScheduleViewModel
                 ScheduleField("Ngày (YYYY-MM-DD)", draft.date, enabled) { vm.edit(draft.copy(date = it)) }
                 ScheduleField("Bắt đầu (HH:mm)", draft.start, enabled) { vm.edit(draft.copy(start = it)) }
                 ScheduleField("Kết thúc (HH:mm)", draft.end, enabled) { vm.edit(draft.copy(end = it)) }
+                Text("Khả năng nhận ca", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = draft.status == "AVAILABLE",
+                        enabled = enabled,
+                        onClick = { vm.edit(draft.copy(status = "AVAILABLE")) },
+                        label = { Text("Sẵn sàng") }
+                    )
+                    FilterChip(
+                        selected = draft.status == "UNAVAILABLE",
+                        enabled = enabled,
+                        onClick = { vm.edit(draft.copy(status = "UNAVAILABLE")) },
+                        label = { Text("Tạm ngừng") }
+                    )
+                }
                 ScheduleField("Ghi chú", draft.note.orEmpty(), enabled) { vm.edit(draft.copy(note = it)) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = vm::save, enabled = enabled) { Text(if (enabled) "Lưu" else "Đang lưu…") }

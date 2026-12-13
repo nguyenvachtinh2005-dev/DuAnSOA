@@ -12,12 +12,12 @@ async function getCaregiverIdByUserId(userId) {
   return Number(rows[0].id);
 }
 
-async function getScheduleById(scheduleId) {
-  const [rows] = await db.execute(
+async function getScheduleById(scheduleId, connection = db, lock = false) {
+  const [rows] = await connection.execute(
     `SELECT id, caregiver_id, work_date, start_time, end_time,
             schedule_status, note, created_at, updated_at
      FROM caregiver_schedules
-     WHERE id = ?`,
+     WHERE id = ?${lock ? ' FOR UPDATE' : ''}`,
     [scheduleId]
   );
   return rows[0] || null;
@@ -44,7 +44,7 @@ function timeToSeconds(value) {
   return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
 }
 
-async function checkOverlap(caregiverId, workDate, startTime, endTime, excludeId = null) {
+async function checkOverlap(connection, caregiverId, workDate, startTime, endTime, excludeId = null) {
   let sql = `
     SELECT id
     FROM caregiver_schedules
@@ -60,7 +60,7 @@ async function checkOverlap(caregiverId, workDate, startTime, endTime, excludeId
   }
 
   sql += ' LIMIT 1';
-  const [rows] = await db.execute(sql, params);
+  const [rows] = await connection.execute(sql, params);
   if (rows.length) {
     throw new AppError('Khung giờ bị trùng với một lịch làm việc đã tồn tại.', 409);
   }
@@ -105,9 +105,60 @@ async function listSchedules(user, filters = {}) {
   return rows;
 }
 
+async function withScheduleLock(caregiverId, operation) {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [profiles] = await connection.execute(
+      'SELECT id FROM caregiver_profiles WHERE id = ? FOR UPDATE', [caregiverId]
+    );
+    if (!profiles.length) throw new AppError('Không tìm thấy hồ sơ người chăm sóc.', 404);
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function checkConfirmedShifts(connection, caregiverId, current, updated) {
+  const params = [caregiverId];
+  const conflicts = [];
+  if (updated?.schedule_status === 'UNAVAILABLE') {
+    conflicts.push('(b.scheduled_start < TIMESTAMP(?, ?) AND b.scheduled_end > TIMESTAMP(?, ?))');
+    params.push(updated.work_date, updated.end_time, updated.work_date, updated.start_time);
+  }
+  if (current?.schedule_status === 'AVAILABLE') {
+    let removedCoverage = 'b.scheduled_start < TIMESTAMP(?, ?) AND b.scheduled_end > TIMESTAMP(?, ?)';
+    params.push(current.work_date, current.end_time, current.work_date, current.start_time);
+    if (updated?.schedule_status === 'AVAILABLE') {
+      removedCoverage += ' AND (b.scheduled_start < TIMESTAMP(?, ?) OR b.scheduled_end > TIMESTAMP(?, ?))';
+      params.push(updated.work_date, updated.start_time, updated.work_date, updated.end_time);
+    }
+    conflicts.push(`(${removedCoverage})`);
+  }
+  if (conflicts.length === 0) return;
+
+  const [rows] = await connection.execute(
+    `SELECT b.id
+     FROM booking_assignments a
+     JOIN bookings b ON b.id = a.booking_id
+     WHERE a.caregiver_id = ? AND a.assignment_status = 'ACCEPTED'
+       AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS')
+       AND (${conflicts.join(' OR ')})
+     LIMIT 1`,
+    params
+  );
+  if (rows.length) {
+    throw new AppError('Khung giờ trùng với ca đã xác nhận hoặc đang thực hiện.', 409);
+  }
+}
+
 async function createSchedule(user, data) {
   let caregiverId;
-
   if (user.role === 'CAREGIVER') {
     caregiverId = await getCaregiverIdByUserId(user.id);
   } else if (user.role === 'ADMIN') {
@@ -115,77 +166,64 @@ async function createSchedule(user, data) {
     if (!Number.isInteger(caregiverId) || caregiverId <= 0) {
       throw new AppError('ADMIN phải cung cấp caregiver_id là ID trong caregiver_profiles.', 400);
     }
-    const [profiles] = await db.execute('SELECT id FROM caregiver_profiles WHERE id = ?', [caregiverId]);
-    if (!profiles.length) throw new AppError('Không tìm thấy hồ sơ người chăm sóc.', 404);
   } else {
     throw new AppError('Chỉ người chăm sóc hoặc ADMIN được tạo lịch.', 403);
   }
 
-  await checkOverlap(caregiverId, data.work_date, data.start_time, data.end_time);
-
-  const [result] = await db.execute(
-    `INSERT INTO caregiver_schedules
-      (caregiver_id, work_date, start_time, end_time, schedule_status, note)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [
-      caregiverId,
-      data.work_date,
-      data.start_time,
-      data.end_time,
-      data.schedule_status || 'AVAILABLE',
-      data.note || null,
-    ]
-  );
-
-  return getScheduleById(result.insertId);
+  return withScheduleLock(caregiverId, async (connection) => {
+    const status = data.schedule_status || 'AVAILABLE';
+    await checkConfirmedShifts(connection, caregiverId, null, { ...data, schedule_status: status });
+    await checkOverlap(connection, caregiverId, data.work_date, data.start_time, data.end_time);
+    const [result] = await connection.execute(
+      `INSERT INTO caregiver_schedules
+        (caregiver_id, work_date, start_time, end_time, schedule_status, note)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [caregiverId, data.work_date, data.start_time, data.end_time, status, data.note || null]
+    );
+    return getScheduleById(result.insertId, connection);
+  });
 }
 
 async function updateSchedule(user, scheduleId, data) {
-  const current = await getScheduleById(scheduleId);
-  await ensureCanManageSchedule(user, current);
+  const schedule = await getScheduleById(scheduleId);
+  await ensureCanManageSchedule(user, schedule);
 
-  const updated = {
-    work_date: data.work_date ?? current.work_date,
-    start_time: data.start_time ?? current.start_time,
-    end_time: data.end_time ?? current.end_time,
-    schedule_status: data.schedule_status ?? current.schedule_status,
-    note: data.note === undefined ? current.note : data.note,
-  };
+  return withScheduleLock(schedule.caregiver_id, async (connection) => {
+    const current = await getScheduleById(scheduleId, connection, true);
+    if (!current) throw new AppError('Không tìm thấy lịch làm việc.', 404);
+    const updated = {
+      work_date: data.work_date ?? current.work_date,
+      start_time: data.start_time ?? current.start_time,
+      end_time: data.end_time ?? current.end_time,
+      schedule_status: data.schedule_status ?? current.schedule_status,
+      note: data.note === undefined ? current.note : data.note,
+    };
 
-  if (timeToSeconds(updated.end_time) <= timeToSeconds(updated.start_time)) {
-    throw new AppError('end_time phải lớn hơn start_time trong cùng ngày.', 400);
-  }
+    if (timeToSeconds(updated.end_time) <= timeToSeconds(updated.start_time)) {
+      throw new AppError('end_time phải lớn hơn start_time trong cùng ngày.', 400);
+    }
 
-  await checkOverlap(
-    current.caregiver_id,
-    updated.work_date,
-    updated.start_time,
-    updated.end_time,
-    scheduleId
-  );
-
-  await db.execute(
-    `UPDATE caregiver_schedules
-     SET work_date = ?, start_time = ?, end_time = ?,
-         schedule_status = ?, note = ?
-     WHERE id = ?`,
-    [
-      updated.work_date,
-      updated.start_time,
-      updated.end_time,
-      updated.schedule_status,
-      updated.note,
-      scheduleId,
-    ]
-  );
-
-  return getScheduleById(scheduleId);
+    await checkConfirmedShifts(connection, current.caregiver_id, current, updated);
+    await checkOverlap(connection, current.caregiver_id, updated.work_date, updated.start_time, updated.end_time, scheduleId);
+    await connection.execute(
+      `UPDATE caregiver_schedules
+       SET work_date = ?, start_time = ?, end_time = ?, schedule_status = ?, note = ?
+       WHERE id = ?`,
+      [updated.work_date, updated.start_time, updated.end_time, updated.schedule_status, updated.note, scheduleId]
+    );
+    return getScheduleById(scheduleId, connection);
+  });
 }
 
 async function deleteSchedule(user, scheduleId) {
-  const current = await getScheduleById(scheduleId);
-  await ensureCanManageSchedule(user, current);
-  await db.execute('DELETE FROM caregiver_schedules WHERE id = ?', [scheduleId]);
+  const schedule = await getScheduleById(scheduleId);
+  await ensureCanManageSchedule(user, schedule);
+  await withScheduleLock(schedule.caregiver_id, async (connection) => {
+    const current = await getScheduleById(scheduleId, connection, true);
+    if (!current) throw new AppError('Không tìm thấy lịch làm việc.', 404);
+    await checkConfirmedShifts(connection, current.caregiver_id, current, null);
+    await connection.execute('DELETE FROM caregiver_schedules WHERE id = ?', [scheduleId]);
+  });
 }
 
 module.exports = {
