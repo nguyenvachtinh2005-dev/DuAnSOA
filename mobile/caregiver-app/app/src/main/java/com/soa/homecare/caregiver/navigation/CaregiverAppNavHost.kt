@@ -2,7 +2,6 @@ package com.soa.homecare.caregiver.navigation
 
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.navigation.compose.rememberNavController
 import com.soa.homecare.caregiver.core.session.SessionManager
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
-import com.soa.homecare.caregiver.feature.auth.CaregiverCredentialScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginViewModel
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterScreen
@@ -103,93 +101,35 @@ fun CaregiverAppNavHost(
             )
         }
 
-        composable(CaregiverRoutes.REGISTER) { backStackEntry ->
-            val vm: CaregiverRegisterViewModel = viewModel(
-                viewModelStoreOwner = backStackEntry,
-                factory = factory
-            )
+        composable(CaregiverRoutes.REGISTER) {
+            val vm: CaregiverRegisterViewModel = viewModel(factory = factory)
             val state by vm.uiState.collectAsState()
-
-            val cancelProfileToLogin = {
-                vm.onCancelProfile()
-                navController.navigate(CaregiverRoutes.LOGIN) {
-                    popUpTo(CaregiverRoutes.REGISTER) { inclusive = true }
-                }
-            }
-
-            BackHandler {
-                cancelProfileToLogin()
+            val context = LocalContext.current
+            val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+            val requestLocalNetwork = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) vm.submitRegister() else vm.onLocalNetworkPermissionDenied()
             }
 
             CaregiverRegisterScreen(
                 uiState = state,
-                onFullNameChange = vm::onFullNameChange,
                 onEmailChange = vm::onEmailChange,
-                onPhoneChange = vm::onPhoneChange,
-                onDateOfBirthChange = vm::onDateOfBirthChange,
-                onGenderSelect = vm::onGenderSelect,
-                onExperienceYearsChange = vm::onExperienceYearsChange,
-                onIntroductionChange = vm::onIntroductionChange,
                 onPasswordChange = vm::onPasswordChange,
                 onConfirmPasswordChange = vm::onConfirmPasswordChange,
                 onTogglePasswordVisibility = vm::togglePasswordVisibility,
                 onToggleConfirmPasswordVisibility = vm::toggleConfirmPasswordVisibility,
-                onAddCredentialClick = {
-                    if (vm.onAddCredentialAction(isOnCredentialScreen = false)) {
-                        navController.navigate(CaregiverRoutes.ADD_CREDENTIAL)
-                    }
-                },
                 onRegisterClick = {
-                    vm.submitRegister(isOnCredentialScreen = false)
-                },
-                onCancelClick = cancelProfileToLogin,
-                onLoginClick = cancelProfileToLogin,
-                onRegisterSuccess = {
-                    navController.navigate(CaregiverRoutes.LOGIN) {
-                        popUpTo(CaregiverRoutes.REGISTER) { inclusive = true }
+                    if (!vm.validate()) return@CaregiverRegisterScreen
+                    if (Build.VERSION.SDK_INT >= 37 &&
+                        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestLocalNetwork.launch(permission)
+                    } else {
+                        vm.submitRegister()
                     }
                 },
-                onConsumeRegisterSuccess = vm::consumeRegisterSuccess
-            )
-        }
-
-        composable(CaregiverRoutes.ADD_CREDENTIAL) { currentBackStackEntry ->
-            val registerEntry = remember(navController, currentBackStackEntry) {
-                navController.getBackStackEntry(CaregiverRoutes.REGISTER)
-            }
-            val vm: CaregiverRegisterViewModel = viewModel(
-                viewModelStoreOwner = registerEntry,
-                factory = factory
-            )
-            val state by vm.uiState.collectAsState()
-
-            val cancelCredentialsBackToRegister: () -> Unit = {
-                vm.onCancelAllCredentials()
-                navController.popBackStack()
-            }
-
-            BackHandler(onBack = cancelCredentialsBackToRegister)
-
-            CaregiverCredentialScreen(
-                uiState = state,
-                onTitleChange = vm::onCredentialTitleChange,
-                onIssuerChange = vm::onCredentialIssuerChange,
-                onYearChange = vm::onCredentialYearChange,
-                onPrepareCameraUri = vm::onPrepareCameraUri,
-                onCameraResult = vm::onCameraResult,
-                onAddCredentialClick = {
-                    vm.onAddCredentialAction(isOnCredentialScreen = true)
-                },
-                onRegisterClick = {
-                    vm.submitRegister(isOnCredentialScreen = true)
-                },
-                onCancelClick = cancelCredentialsBackToRegister,
-                onRegisterSuccess = {
-                    navController.navigate(CaregiverRoutes.LOGIN) {
-                        popUpTo(CaregiverRoutes.REGISTER) { inclusive = true }
-                    }
-                },
-                onConsumeRegisterSuccess = vm::consumeRegisterSuccess
+                onLoginClick = { navController.popBackStack() }
             )
         }
 

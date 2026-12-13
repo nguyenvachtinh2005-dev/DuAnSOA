@@ -6,5 +6,5 @@ import com.soa.homecare.caregiver.core.model.RegisterCaregiverRequest
 
 interface CaregiverAuthRepository {
     suspend fun login(request: LoginRequest): Result<AuthSessionData>
-    suspend fun registerCaregiver(request: RegisterCaregiverRequest): Result<AuthSessionData>
+    suspend fun registerCaregiver(request: RegisterCaregiverRequest): Result<String>
 }
