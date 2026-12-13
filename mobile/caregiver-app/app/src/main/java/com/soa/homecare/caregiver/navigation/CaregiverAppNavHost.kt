@@ -18,9 +18,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.soa.homecare.caregiver.core.session.SessionManager
 import com.soa.homecare.caregiver.data.remote.PersonalInfoApi
+import com.soa.homecare.caregiver.data.remote.CaregiverAreaApi
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
@@ -31,6 +33,8 @@ import com.soa.homecare.caregiver.feature.home.CaregiverMainScreen
 import com.soa.homecare.caregiver.feature.account.PersonalInfoScreen
 import com.soa.homecare.caregiver.feature.account.PersonalInfoViewModel
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileScreen
+import com.soa.homecare.caregiver.feature.profile.CaregiverAreasScreen
+import com.soa.homecare.caregiver.feature.profile.CaregiverAreasViewModel
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileViewModel
 import retrofit2.Retrofit
 
@@ -155,6 +159,9 @@ fun CaregiverAppNavHost(
                 onOpenPersonalInfo = {
                     navController.navigate(CaregiverRoutes.PERSONAL_INFO) { launchSingleTop = true }
                 },
+                onOpenAreas = {
+                    navController.navigate(CaregiverRoutes.AREAS) { launchSingleTop = true }
+                },
                 onOpenProfile = {
                     navController.navigate(CaregiverRoutes.PROFILE) { launchSingleTop = true }
                 },
@@ -175,6 +182,25 @@ fun CaregiverAppNavHost(
                 }
                 val state by vm.state.collectAsState()
                 PersonalInfoScreen(state, vm) { navController.popBackStack() }
+            }
+        }
+
+        composable(CaregiverRoutes.AREAS) {
+            ProtectedDestination(sessionManager, navController) {
+                val vm: CaregiverAreasViewModel = viewModel {
+                    CaregiverAreasViewModel(retrofit.create(CaregiverAreaApi::class.java), profileRepository)
+                }
+                val state by vm.state.collectAsState()
+                val currentEntry by navController.currentBackStackEntryAsState()
+                LaunchedEffect(currentEntry) {
+                    if (currentEntry?.destination?.route == CaregiverRoutes.AREAS) vm.refreshIfMissingProfile()
+                }
+                CaregiverAreasScreen(
+                    state,
+                    vm,
+                    onProfile = { navController.navigate(CaregiverRoutes.PROFILE) },
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
 

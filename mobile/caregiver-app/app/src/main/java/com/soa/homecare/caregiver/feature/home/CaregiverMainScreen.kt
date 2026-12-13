@@ -85,6 +85,7 @@ fun CaregiverMainScreen(
     profileRepository: CaregiverProfileRepository,
     onOpenProfile: () -> Unit,
     onOpenPersonalInfo: () -> Unit,
+    onOpenAreas: () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
@@ -148,6 +149,9 @@ fun CaregiverMainScreen(
                         supportingContent = { Text("Xem và chỉnh sửa hồ sơ chuyên môn") },
                         leadingContent = { Icon(Icons.Outlined.Person, contentDescription = null) }
                     )
+                }
+                Card(onClick = onOpenAreas, modifier = Modifier.fillMaxWidth()) {
+                    ListItem(headlineContent = { Text("Khu vực hoạt động") })
                 }
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
