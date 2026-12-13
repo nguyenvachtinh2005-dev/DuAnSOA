@@ -84,6 +84,8 @@ app.use(
 
 mountOptionalService('/api/schedules', process.env.SCHEDULE_SERVICE_URL, 'schedule-service');
 mountOptionalService('/api/assignments', process.env.ASSIGNMENT_SERVICE_URL, 'worker-coordination-service');
+mountOptionalService('/api/bookings', process.env.BOOKING_SERVICE_URL, 'booking-service');
+mountOptionalService('/api/notifications', process.env.NOTIFICATION_SERVICE_URL, 'notification-service');
 
 // 5. Xử lý route không tồn tại
 app.use((req, res) => {

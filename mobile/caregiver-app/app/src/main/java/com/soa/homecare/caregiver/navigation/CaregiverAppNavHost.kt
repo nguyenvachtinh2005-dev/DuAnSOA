@@ -25,6 +25,7 @@ import com.soa.homecare.caregiver.data.remote.PersonalInfoApi
 import com.soa.homecare.caregiver.data.remote.CaregiverAreaApi
 import com.soa.homecare.caregiver.data.remote.CaregiverScheduleApi
 import com.soa.homecare.caregiver.data.remote.CaregiverAssignmentApi
+import com.soa.homecare.caregiver.data.remote.CaregiverNotificationApi
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
@@ -42,6 +43,8 @@ import com.soa.homecare.caregiver.feature.schedule.CaregiverScheduleScreen
 import com.soa.homecare.caregiver.feature.schedule.CaregiverScheduleViewModel
 import com.soa.homecare.caregiver.feature.shifts.CaregiverShiftsScreen
 import com.soa.homecare.caregiver.feature.shifts.CaregiverShiftsViewModel
+import com.soa.homecare.caregiver.feature.notifications.CaregiverNotificationsScreen
+import com.soa.homecare.caregiver.feature.notifications.CaregiverNotificationsViewModel
 import retrofit2.Retrofit
 
 @Composable
@@ -162,6 +165,9 @@ fun CaregiverAppNavHost(
 
             CaregiverMainScreen(
                 profileRepository = profileRepository,
+                onOpenNotifications = {
+                    navController.navigate(CaregiverRoutes.NOTIFICATIONS) { launchSingleTop = true }
+                },
                 shiftsContent = {
                     val vm: CaregiverShiftsViewModel = viewModel {
                         CaregiverShiftsViewModel(retrofit.create(CaregiverAssignmentApi::class.java))
@@ -193,6 +199,16 @@ fun CaregiverAppNavHost(
                     }
                 }
             )
+        }
+
+        composable(CaregiverRoutes.NOTIFICATIONS) {
+            ProtectedDestination(sessionManager, navController) {
+                val vm: CaregiverNotificationsViewModel = viewModel {
+                    CaregiverNotificationsViewModel(retrofit.create(CaregiverNotificationApi::class.java))
+                }
+                val state by vm.state.collectAsState()
+                CaregiverNotificationsScreen(state, vm) { navController.popBackStack() }
+            }
         }
 
         composable(CaregiverRoutes.PERSONAL_INFO) {

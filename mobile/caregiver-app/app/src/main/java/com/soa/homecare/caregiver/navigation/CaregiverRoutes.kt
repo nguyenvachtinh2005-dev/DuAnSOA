@@ -7,4 +7,5 @@ object CaregiverRoutes {
     const val PROFILE = "caregiver_profile"
     const val PERSONAL_INFO = "caregiver_personal_info"
     const val AREAS = "caregiver_areas"
+    const val NOTIFICATIONS = "caregiver_notifications"
 }

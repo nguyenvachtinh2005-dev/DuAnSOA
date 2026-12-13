@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -85,19 +84,19 @@ fun CaregiverMainScreen(
     onOpenProfile: () -> Unit,
     onOpenPersonalInfo: () -> Unit,
     onOpenAreas: () -> Unit,
+    onOpenNotifications: () -> Unit,
     scheduleContent: @Composable () -> Unit,
     shiftsContent: @Composable () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
-    var showNotifications by rememberSaveable { mutableStateOf(false) }
     val chromeAccent = if (isSystemInDarkTheme()) CaregiverMintBg else CaregiverTealDark
     BackHandler(enabled = selectedTab != MainTab.HOME) { selectedTab = MainTab.HOME }
 
     AppScreenScaffold(
         title = selectedTab.label,
         actions = {
-            IconButton(onClick = { showNotifications = true }) {
+            IconButton(onClick = onOpenNotifications) {
                 Icon(Icons.Outlined.Notifications, contentDescription = "Thông báo", tint = chromeAccent)
             }
         },
@@ -156,17 +155,6 @@ fun CaregiverMainScreen(
         }
     }
 
-    if (showNotifications) {
-        AlertDialog(
-            onDismissRequest = { showNotifications = false },
-            icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
-            title = { Text("Thông báo") },
-            text = { Text("Tính năng thông báo chưa kết nối với hệ thống.") },
-            confirmButton = {
-                TextButton(onClick = { showNotifications = false }) { Text("Đóng") }
-            }
-        )
-    }
 }
 
 @Composable

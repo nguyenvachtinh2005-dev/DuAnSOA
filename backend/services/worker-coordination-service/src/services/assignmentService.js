@@ -7,6 +7,14 @@ function createError(message, statusCode = 400) {
     return error;
 }
 
+async function notifyCaregiver(connection, userId, type, referenceId, title, message) {
+    await connection.execute(
+        `INSERT INTO notifications (user_id, notification_type, title, message, reference_type, reference_id)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [userId, type, title, message, type, referenceId]
+    );
+}
+
 // Tạo phân công người chăm sóc
 async function createAssignment(data, adminId) {
     const connection = await pool.getConnection();
@@ -178,9 +186,11 @@ async function createAssignment(data, adminId) {
             ]
         );
 
+        await notifyCaregiver(connection, caregiver.user_id, 'ASSIGNMENT', result.insertId,
+            'Lời mời chăm sóc mới', 'Bạn có lời mời chăm sóc cần phản hồi.');
+        const assignment = await getAssignmentById(result.insertId, connection);
         await connection.commit();
-
-        return getAssignmentById(result.insertId);
+        return assignment;
 
     } catch (error) {
         await connection.rollback();
@@ -362,6 +372,8 @@ async function respondAssignment(id, caregiverUserId, status, note) {
             );
             if (conflicts.length) throw createError('Khung giờ trùng với ca đã xác nhận.', 409);
             await setBookingStatus(connection, booking, 'CONFIRMED', caregiverUserId, note);
+            await notifyCaregiver(connection, caregiverUserId, 'BOOKING', booking.id,
+                'Ca chăm sóc đã xác nhận', 'Ca bạn vừa nhận đã được xác nhận.');
         }
 
         await connection.execute(
@@ -400,6 +412,10 @@ async function updateProgress(id, caregiverUserId, progress) {
             );
         }
         await setBookingStatus(connection, booking, progress.status, caregiverUserId, null);
+        const completed = progress.status === 'COMPLETED';
+        await notifyCaregiver(connection, caregiverUserId, 'BOOKING', booking.id,
+            completed ? 'Ca chăm sóc đã hoàn thành' : 'Ca chăm sóc đang thực hiện',
+            completed ? 'Kết quả chăm sóc của bạn đã được lưu.' : 'Ca chăm sóc đã chuyển sang đang thực hiện.');
     });
 }
 
@@ -418,6 +434,8 @@ async function cancelAssignment(id, adminId, note) {
         if (assignment.assignment_status === 'ACCEPTED' && booking.booking_status === 'CONFIRMED') {
             await setBookingStatus(connection, booking, 'PENDING', adminId, note);
         }
+        await notifyCaregiver(connection, caregiver.user_id, 'ASSIGNMENT', id,
+            'Phân công đã hủy', 'Một phân công chăm sóc của bạn đã bị hủy.');
     });
 }
 
