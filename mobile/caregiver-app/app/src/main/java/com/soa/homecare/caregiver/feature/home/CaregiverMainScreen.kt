@@ -84,6 +84,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 fun CaregiverMainScreen(
     profileRepository: CaregiverProfileRepository,
     onOpenProfile: () -> Unit,
+    onOpenPersonalInfo: () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
@@ -138,6 +139,9 @@ fun CaregiverMainScreen(
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                Card(onClick = onOpenPersonalInfo, modifier = Modifier.fillMaxWidth()) {
+                    ListItem(headlineContent = { Text("Thông tin cá nhân") })
+                }
                 Card(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
                         headlineContent = { Text("Hồ sơ của tôi") },

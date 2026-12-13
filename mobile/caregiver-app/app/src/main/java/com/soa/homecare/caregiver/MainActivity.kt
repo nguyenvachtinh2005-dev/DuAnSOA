@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                     CaregiverAppNavHost(
                         repository = repository,
                         profileRepository = profileRepository,
+                        retrofit = retrofit,
                         sessionManager = sessionManager,
                         modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
                     )

@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.soa.homecare.caregiver.core.session.SessionManager
+import com.soa.homecare.caregiver.data.remote.PersonalInfoApi
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
@@ -27,13 +28,17 @@ import com.soa.homecare.caregiver.feature.auth.CaregiverLoginViewModel
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterViewModel
 import com.soa.homecare.caregiver.feature.home.CaregiverMainScreen
+import com.soa.homecare.caregiver.feature.account.PersonalInfoScreen
+import com.soa.homecare.caregiver.feature.account.PersonalInfoViewModel
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileScreen
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileViewModel
+import retrofit2.Retrofit
 
 @Composable
 fun CaregiverAppNavHost(
     repository: CaregiverAuthRepository,
     profileRepository: CaregiverProfileRepository,
+    retrofit: Retrofit,
     sessionManager: SessionManager,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
@@ -147,6 +152,9 @@ fun CaregiverAppNavHost(
 
             CaregiverMainScreen(
                 profileRepository = profileRepository,
+                onOpenPersonalInfo = {
+                    navController.navigate(CaregiverRoutes.PERSONAL_INFO) { launchSingleTop = true }
+                },
                 onOpenProfile = {
                     navController.navigate(CaregiverRoutes.PROFILE) { launchSingleTop = true }
                 },
@@ -158,6 +166,16 @@ fun CaregiverAppNavHost(
                     }
                 }
             )
+        }
+
+        composable(CaregiverRoutes.PERSONAL_INFO) {
+            ProtectedDestination(sessionManager, navController) {
+                val vm: PersonalInfoViewModel = viewModel {
+                    PersonalInfoViewModel(retrofit.create(PersonalInfoApi::class.java))
+                }
+                val state by vm.state.collectAsState()
+                PersonalInfoScreen(state, vm) { navController.popBackStack() }
+            }
         }
 
         composable(CaregiverRoutes.PROFILE) {
@@ -183,6 +201,25 @@ fun CaregiverAppNavHost(
                 onCancelEdit = vm::cancelEdit,
                 onSave = vm::save
             )
+        }
+    }
+}
+
+@Composable
+private fun ProtectedDestination(
+    sessionManager: SessionManager,
+    navController: NavHostController,
+    content: @Composable () -> Unit
+) {
+    val isAuthenticated by sessionManager.isAuthenticated.collectAsState()
+    if (isAuthenticated) {
+        content()
+    } else {
+        LaunchedEffect(Unit) {
+            navController.navigate(CaregiverRoutes.LOGIN) {
+                popUpTo(CaregiverRoutes.HOME) { inclusive = true }
+                launchSingleTop = true
+            }
         }
     }
 }
