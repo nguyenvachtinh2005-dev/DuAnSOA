@@ -1,11 +1,19 @@
 package com.soa.homecare.caregiver.core.network
 
+import com.google.gson.Gson
+import com.soa.homecare.caregiver.core.model.ApiResponse
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 object NetworkErrorMapper {
+
+    fun readErrorResponse(error: HttpException): ApiResponse<*>? = runCatching {
+        error.response()?.errorBody()?.use { body ->
+            Gson().fromJson(body.charStream(), ApiResponse::class.java)
+        }
+    }.getOrNull()
 
     fun toMessage(throwable: Throwable): String {
         return when (throwable) {

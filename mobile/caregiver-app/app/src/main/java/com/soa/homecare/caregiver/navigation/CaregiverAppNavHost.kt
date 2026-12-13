@@ -1,6 +1,7 @@
 package com.soa.homecare.caregiver.navigation
 
-import androidx.activity.compose.BackHandler
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,13 +11,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,7 +47,7 @@ fun CaregiverAppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
     val startDestination = remember(sessionManager) {
-        if (sessionManager.getRole() == "CAREGIVER") CaregiverRoutes.HOME else CaregiverRoutes.LOGIN
+        if (sessionManager.isAuthenticated.value) CaregiverRoutes.HOME else CaregiverRoutes.LOGIN
     }
 
     val factory = remember(repository) {
@@ -66,13 +73,30 @@ fun CaregiverAppNavHost(
         composable(CaregiverRoutes.LOGIN) {
             val vm: CaregiverLoginViewModel = viewModel(factory = factory)
             val state by vm.uiState.collectAsState()
+            val context = LocalContext.current
+            val localNetworkPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+            val requestLocalNetwork = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) vm.submitLogin() else vm.onLocalNetworkPermissionDenied()
+            }
 
             CaregiverLoginScreen(
                 uiState = state,
                 onIdentifierChange = vm::onIdentifierChange,
                 onPasswordChange = vm::onPasswordChange,
                 onTogglePasswordVisibility = vm::togglePasswordVisibility,
-                onLoginClick = vm::submitLogin,
+                onLoginClick = {
+                    if (state.identifier.isNotBlank() && state.password.isNotEmpty() &&
+                        Build.VERSION.SDK_INT >= 37 &&
+                        ContextCompat.checkSelfPermission(context, localNetworkPermission) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestLocalNetwork.launch(localNetworkPermission)
+                    } else {
+                        vm.submitLogin()
+                    }
+                },
                 onRegisterClick = { navController.navigate(CaregiverRoutes.REGISTER) },
                 onLoginSuccess = {
                     navController.navigate(CaregiverRoutes.HOME) {
@@ -174,6 +198,17 @@ fun CaregiverAppNavHost(
         }
 
         composable(CaregiverRoutes.HOME) {
+            val isAuthenticated by sessionManager.isAuthenticated.collectAsState()
+            if (!isAuthenticated) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(CaregiverRoutes.LOGIN) {
+                        popUpTo(CaregiverRoutes.HOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                return@composable
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()

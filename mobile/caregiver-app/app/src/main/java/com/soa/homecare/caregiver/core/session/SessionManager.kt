@@ -6,8 +6,15 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class SessionManager(private val tokenStorage: TokenStorage) {
 
-    private val _isAuthenticated = MutableStateFlow(tokenStorage.getToken() != null)
+    private val _isAuthenticated = MutableStateFlow(
+        tokenStorage.getToken()?.startsWith("fake_caregiver_") == false &&
+            tokenStorage.getRole() == "CAREGIVER"
+    )
     val isAuthenticated: StateFlow<Boolean> = _isAuthenticated.asStateFlow()
+
+    init {
+        if (!_isAuthenticated.value) tokenStorage.clear()
+    }
 
     fun getAccessToken(): String? = tokenStorage.getToken()
 
@@ -16,7 +23,8 @@ class SessionManager(private val tokenStorage: TokenStorage) {
     fun startSession(token: String, role: String = "CAREGIVER") {
         tokenStorage.saveToken(token)
         tokenStorage.saveRole(role)
-        _isAuthenticated.value = tokenStorage.getToken() != null
+        _isAuthenticated.value = tokenStorage.getToken() != null &&
+            tokenStorage.getRole() == "CAREGIVER"
     }
 
     fun clearSession() {

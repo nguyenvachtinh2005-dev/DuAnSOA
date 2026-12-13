@@ -33,16 +33,23 @@ class CaregiverLoginViewModel(
         _uiState.update { it.copy(isLoginSuccess = false) }
     }
 
+    fun onLocalNetworkPermissionDenied() {
+        _uiState.update {
+            it.copy(errorMessage = "Hãy cho phép Caregiver truy cập mạng nội bộ trong Cài đặt để đăng nhập.")
+        }
+    }
+
     fun submitLogin() {
         val current = _uiState.value
+        if (current.isLoading || current.isLoginSuccess) return
         val cleanId = current.identifier.trim()
         if (cleanId.isEmpty() || current.password.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Vui lòng nhập đầy đủ tài khoản và mật khẩu.") }
             return
         }
 
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             repository.login(LoginRequest(cleanId, current.password)).fold(
                 onSuccess = {
                     _uiState.update { it.copy(isLoading = false, isLoginSuccess = true) }

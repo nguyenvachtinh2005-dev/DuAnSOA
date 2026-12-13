@@ -10,9 +10,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.soa.homecare.caregiver.core.network.RetrofitProvider
 import com.soa.homecare.caregiver.core.session.SessionManager
 import com.soa.homecare.caregiver.core.session.TokenStorage
-import com.soa.homecare.caregiver.data.repository.FakeCaregiverAuthRepository
+import com.soa.homecare.caregiver.data.remote.CaregiverLoginApi
+import com.soa.homecare.caregiver.data.repository.GatewayCaregiverAuthRepository
 import com.soa.homecare.caregiver.navigation.CaregiverAppNavHost
 import com.soa.homecare.caregiver.ui.theme.HomecareCaregiverTheme
 
@@ -29,8 +31,15 @@ class MainActivity : ComponentActivity() {
                 val sessionManager = remember(tokenStorage) {
                     SessionManager(tokenStorage)
                 }
-                val repository = remember(sessionManager) {
-                    FakeCaregiverAuthRepository(sessionManager)
+                val retrofit = remember(sessionManager) {
+                    val client = RetrofitProvider.createOkHttpClient(
+                        sessionManager,
+                        enableLogging = false
+                    )
+                    RetrofitProvider.createRetrofit(client)
+                }
+                val repository = remember(retrofit, sessionManager) {
+                    GatewayCaregiverAuthRepository(retrofit.create(CaregiverLoginApi::class.java), sessionManager)
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->

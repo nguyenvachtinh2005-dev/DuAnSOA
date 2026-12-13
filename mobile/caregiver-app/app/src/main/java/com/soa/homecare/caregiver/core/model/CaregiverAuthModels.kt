@@ -1,7 +1,7 @@
 package com.soa.homecare.caregiver.core.model
 
 data class LoginRequest(
-    val identifier: String,
+    val email: String,
     val password: String
 )
 
