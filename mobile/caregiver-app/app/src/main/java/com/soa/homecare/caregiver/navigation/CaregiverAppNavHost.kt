@@ -2,17 +2,6 @@ package com.soa.homecare.caregiver.navigation
 
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +28,7 @@ import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginViewModel
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterViewModel
+import com.soa.homecare.caregiver.feature.home.CaregiverMainScreen
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileScreen
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileViewModel
 
@@ -215,31 +205,19 @@ fun CaregiverAppNavHost(
                 return@composable
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text("Trang chủ người chăm sóc", style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Vai trò: ${sessionManager.getRole() ?: "CAREGIVER"}")
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(onClick = { navController.navigate(CaregiverRoutes.PROFILE) }) {
-                    Text("Hồ sơ của tôi")
-                }
-                Button(
-                    onClick = {
-                        sessionManager.clearSession()
-                        navController.navigate(CaregiverRoutes.LOGIN) {
-                            popUpTo(CaregiverRoutes.HOME) { inclusive = true }
-                        }
+            CaregiverMainScreen(
+                profileRepository = profileRepository,
+                onOpenProfile = {
+                    navController.navigate(CaregiverRoutes.PROFILE) { launchSingleTop = true }
+                },
+                onLogout = {
+                    sessionManager.clearSession()
+                    navController.navigate(CaregiverRoutes.LOGIN) {
+                        popUpTo(CaregiverRoutes.HOME) { inclusive = true }
+                        launchSingleTop = true
                     }
-                ) {
-                    Text("Đăng xuất")
                 }
-            }
+            )
         }
 
         composable(CaregiverRoutes.PROFILE) {

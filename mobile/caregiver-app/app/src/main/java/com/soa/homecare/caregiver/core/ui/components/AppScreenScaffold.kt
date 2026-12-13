@@ -2,6 +2,7 @@ package com.soa.homecare.caregiver.core.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ fun AppScreenScaffold(
     onNavigateBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     bottomBar: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
@@ -43,7 +45,8 @@ fun AppScreenScaffold(
                             )
                         }
                     }
-                }
+                },
+                actions = actions
             )
         },
         bottomBar = {
