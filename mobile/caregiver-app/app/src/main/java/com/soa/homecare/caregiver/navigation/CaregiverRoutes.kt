@@ -5,4 +5,5 @@ object CaregiverRoutes {
     const val REGISTER = "caregiver_register"
     const val ADD_CREDENTIAL = "caregiver_add_credential"
     const val HOME = "caregiver_home"
+    const val PROFILE = "caregiver_profile"
 }

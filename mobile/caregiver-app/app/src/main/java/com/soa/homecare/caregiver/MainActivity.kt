@@ -14,6 +14,8 @@ import com.soa.homecare.caregiver.core.network.RetrofitProvider
 import com.soa.homecare.caregiver.core.session.SessionManager
 import com.soa.homecare.caregiver.core.session.TokenStorage
 import com.soa.homecare.caregiver.data.remote.CaregiverLoginApi
+import com.soa.homecare.caregiver.data.remote.CaregiverProfileApi
+import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.data.repository.GatewayCaregiverAuthRepository
 import com.soa.homecare.caregiver.navigation.CaregiverAppNavHost
 import com.soa.homecare.caregiver.ui.theme.HomecareCaregiverTheme
@@ -41,10 +43,14 @@ class MainActivity : ComponentActivity() {
                 val repository = remember(retrofit, sessionManager) {
                     GatewayCaregiverAuthRepository(retrofit.create(CaregiverLoginApi::class.java), sessionManager)
                 }
+                val profileRepository = remember(retrofit) {
+                    CaregiverProfileRepository(retrofit.create(CaregiverProfileApi::class.java))
+                }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     CaregiverAppNavHost(
                         repository = repository,
+                        profileRepository = profileRepository,
                         sessionManager = sessionManager,
                         modifier = Modifier.padding(innerPadding)
                     )

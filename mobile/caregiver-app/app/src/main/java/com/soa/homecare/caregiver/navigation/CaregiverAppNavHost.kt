@@ -32,16 +32,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.soa.homecare.caregiver.core.session.SessionManager
+import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverCredentialScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginViewModel
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterScreen
 import com.soa.homecare.caregiver.feature.auth.CaregiverRegisterViewModel
+import com.soa.homecare.caregiver.feature.profile.CaregiverProfileScreen
+import com.soa.homecare.caregiver.feature.profile.CaregiverProfileViewModel
 
 @Composable
 fun CaregiverAppNavHost(
     repository: CaregiverAuthRepository,
+    profileRepository: CaregiverProfileRepository,
     sessionManager: SessionManager,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
@@ -50,7 +54,7 @@ fun CaregiverAppNavHost(
         if (sessionManager.isAuthenticated.value) CaregiverRoutes.HOME else CaregiverRoutes.LOGIN
     }
 
-    val factory = remember(repository) {
+    val factory = remember(repository, profileRepository) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -59,6 +63,8 @@ fun CaregiverAppNavHost(
                         CaregiverLoginViewModel(repository) as T
                     modelClass.isAssignableFrom(CaregiverRegisterViewModel::class.java) ->
                         CaregiverRegisterViewModel(repository) as T
+                    modelClass.isAssignableFrom(CaregiverProfileViewModel::class.java) ->
+                        CaregiverProfileViewModel(profileRepository) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
                 }
             }
@@ -220,6 +226,9 @@ fun CaregiverAppNavHost(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("Vai trò: ${sessionManager.getRole() ?: "CAREGIVER"}")
                 Spacer(modifier = Modifier.height(20.dp))
+                Button(onClick = { navController.navigate(CaregiverRoutes.PROFILE) }) {
+                    Text("Hồ sơ của tôi")
+                }
                 Button(
                     onClick = {
                         sessionManager.clearSession()
@@ -231,6 +240,31 @@ fun CaregiverAppNavHost(
                     Text("Đăng xuất")
                 }
             }
+        }
+
+        composable(CaregiverRoutes.PROFILE) {
+            val isAuthenticated by sessionManager.isAuthenticated.collectAsState()
+            if (!isAuthenticated) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(CaregiverRoutes.LOGIN) {
+                        popUpTo(CaregiverRoutes.HOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                return@composable
+            }
+
+            val vm: CaregiverProfileViewModel = viewModel(factory = factory)
+            val state by vm.state.collectAsState()
+            CaregiverProfileScreen(
+                state = state,
+                onBack = { navController.popBackStack() },
+                onRetry = vm::retryLoad,
+                onEdit = vm::edit,
+                onFormChange = vm::changeForm,
+                onCancelEdit = vm::cancelEdit,
+                onSave = vm::save
+            )
         }
     }
 }

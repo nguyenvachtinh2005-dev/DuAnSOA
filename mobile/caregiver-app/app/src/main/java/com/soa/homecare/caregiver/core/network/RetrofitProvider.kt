@@ -1,5 +1,6 @@
 package com.soa.homecare.caregiver.core.network
 
+import com.google.gson.GsonBuilder
 import com.soa.homecare.caregiver.core.session.SessionManager
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -37,7 +38,7 @@ object RetrofitProvider {
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(GsonBuilder().serializeNulls().create()))
             .build()
     }
 }
