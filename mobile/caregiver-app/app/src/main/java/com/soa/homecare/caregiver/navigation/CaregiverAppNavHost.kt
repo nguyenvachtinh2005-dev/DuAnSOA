@@ -24,6 +24,7 @@ import com.soa.homecare.caregiver.core.session.SessionManager
 import com.soa.homecare.caregiver.data.remote.PersonalInfoApi
 import com.soa.homecare.caregiver.data.remote.CaregiverAreaApi
 import com.soa.homecare.caregiver.data.remote.CaregiverScheduleApi
+import com.soa.homecare.caregiver.data.remote.CaregiverAssignmentApi
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.domain.repository.CaregiverAuthRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverLoginScreen
@@ -39,6 +40,8 @@ import com.soa.homecare.caregiver.feature.profile.CaregiverAreasViewModel
 import com.soa.homecare.caregiver.feature.profile.CaregiverProfileViewModel
 import com.soa.homecare.caregiver.feature.schedule.CaregiverScheduleScreen
 import com.soa.homecare.caregiver.feature.schedule.CaregiverScheduleViewModel
+import com.soa.homecare.caregiver.feature.shifts.CaregiverShiftsScreen
+import com.soa.homecare.caregiver.feature.shifts.CaregiverShiftsViewModel
 import retrofit2.Retrofit
 
 @Composable
@@ -159,6 +162,13 @@ fun CaregiverAppNavHost(
 
             CaregiverMainScreen(
                 profileRepository = profileRepository,
+                shiftsContent = {
+                    val vm: CaregiverShiftsViewModel = viewModel {
+                        CaregiverShiftsViewModel(retrofit.create(CaregiverAssignmentApi::class.java))
+                    }
+                    val state by vm.state.collectAsState()
+                    CaregiverShiftsScreen(state, vm)
+                },
                 scheduleContent = {
                     val vm: CaregiverScheduleViewModel = viewModel {
                         CaregiverScheduleViewModel(retrofit.create(CaregiverScheduleApi::class.java))

@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.soa.homecare.caregiver.core.model.CaregiverProfile
 import com.soa.homecare.caregiver.core.ui.UiState
 import com.soa.homecare.caregiver.core.ui.components.AppScreenScaffold
-import com.soa.homecare.caregiver.core.ui.components.EmptyStateView
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import com.soa.homecare.caregiver.feature.auth.CaregiverInputBorder
 import com.soa.homecare.caregiver.feature.auth.CaregiverMintBg
@@ -87,6 +86,7 @@ fun CaregiverMainScreen(
     onOpenPersonalInfo: () -> Unit,
     onOpenAreas: () -> Unit,
     scheduleContent: @Composable () -> Unit,
+    shiftsContent: @Composable () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
@@ -126,10 +126,7 @@ fun CaregiverMainScreen(
                 onOpenSchedule = { selectedTab = MainTab.SCHEDULE },
                 onOpenProfile = onOpenProfile
             )
-            MainTab.SHIFTS -> EmptyStateView(
-                title = "Chưa thể xem ca chăm sóc",
-                description = "Tính năng ca chăm sóc chưa kết nối với hệ thống."
-            )
+            MainTab.SHIFTS -> shiftsContent()
             MainTab.SCHEDULE -> scheduleContent()
             MainTab.ACCOUNT -> Column(
                 modifier = Modifier
