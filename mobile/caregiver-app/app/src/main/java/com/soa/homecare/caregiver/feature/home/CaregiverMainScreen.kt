@@ -86,6 +86,7 @@ fun CaregiverMainScreen(
     onOpenProfile: () -> Unit,
     onOpenPersonalInfo: () -> Unit,
     onOpenAreas: () -> Unit,
+    scheduleContent: @Composable () -> Unit,
     onLogout: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
@@ -129,10 +130,7 @@ fun CaregiverMainScreen(
                 title = "Chưa thể xem ca chăm sóc",
                 description = "Tính năng ca chăm sóc chưa kết nối với hệ thống."
             )
-            MainTab.SCHEDULE -> EmptyStateView(
-                title = "Chưa thể xem lịch làm việc",
-                description = "Tính năng lịch làm việc chưa kết nối với hệ thống."
-            )
+            MainTab.SCHEDULE -> scheduleContent()
             MainTab.ACCOUNT -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
