@@ -3,6 +3,7 @@ package com.soa.homecare.customer.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,6 +16,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.soa.homecare.customer.core.ui.UiState
 import com.soa.homecare.customer.core.ui.components.CustomerTab
+import com.soa.homecare.customer.feature.activity.ActivityBookingItem
+import com.soa.homecare.customer.feature.activity.ActivityScreen
+import com.soa.homecare.customer.feature.activity.defaultActivityItems
+import com.soa.homecare.customer.feature.activity.toActivityItem
 import com.soa.homecare.customer.feature.booking.ServiceBookingDraft
 import com.soa.homecare.customer.feature.booking.ServiceBookingScreen
 import com.soa.homecare.customer.feature.dashboard.CustomerDashboardScreen
@@ -28,6 +33,8 @@ import com.soa.homecare.customer.feature.profile.ui.ProfileViewModel
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
+private const val ACTIVITY_ROUTE = "activity"
+
 @Composable
 fun AppNavHost(
     modifier: Modifier = Modifier,
@@ -35,6 +42,11 @@ fun AppNavHost(
     startDestination: String = AppRoutes.HOME
 ) {
     var pendingBooking by remember { mutableStateOf<ServiceBookingDraft?>(null) }
+    val activityItems = remember {
+        mutableStateListOf<ActivityBookingItem>().apply {
+            addAll(defaultActivityItems())
+        }
+    }
 
     val handleTabSelected: (CustomerTab) -> Unit = { tab ->
         when (tab) {
@@ -49,7 +61,12 @@ fun AppNavHost(
                     launchSingleTop = true
                 }
             }
-            else -> {
+            CustomerTab.ACTIVITY -> {
+                navController.navigate(ACTIVITY_ROUTE) {
+                    launchSingleTop = true
+                }
+            }
+            CustomerTab.MESSAGES -> {
                 navController.navigate(AppRoutes.HOME) {
                     popUpTo(AppRoutes.HOME) { inclusive = false }
                     launchSingleTop = true
@@ -74,6 +91,40 @@ fun AppNavHost(
                 },
                 onProfileClick = {
                     navController.navigate(AppRoutes.PROFILE)
+                }
+            )
+        }
+
+        composable(ACTIVITY_ROUTE) {
+            ActivityScreen(
+                items = activityItems,
+                onTabSelected = handleTabSelected,
+                onPayItem = { selectedItem ->
+                    pendingBooking = ServiceBookingDraft(
+                        serviceName = selectedItem.serviceName,
+                        optionTitle = selectedItem.optionTitle,
+                        timeSlot = selectedItem.timeSlot,
+                        recipientName = selectedItem.recipientName,
+                        address = selectedItem.address,
+                        startDateTime = selectedItem.startDateTime,
+                        note = selectedItem.note,
+                        estimatedCost = selectedItem.estimatedCost,
+                        status = selectedItem.status
+                    )
+                    navController.navigate(AppRoutes.PAYMENT) {
+                        launchSingleTop = true
+                    }
+                },
+                onCreateNewBooking = {
+                    val defaultCategory = defaultServiceCategories.firstOrNull()
+                    if (defaultCategory != null) {
+                        navController.navigate(AppRoutes.serviceDetailRoute(Uri.encode(defaultCategory.name)))
+                    } else {
+                        navController.navigate(AppRoutes.HOME)
+                    }
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -118,6 +169,7 @@ fun AppNavHost(
                 category = selectedCategory,
                 onBookedSuccess = { draft ->
                     pendingBooking = draft
+                    activityItems.add(0, draft.toActivityItem())
                 },
                 onNavigateToPayment = {
                     navController.navigate(AppRoutes.PAYMENT) {
@@ -135,6 +187,19 @@ fun AppNavHost(
                 booking = pendingBooking,
                 onPaymentCompleted = { updated ->
                     pendingBooking = updated
+                    if (updated != null) {
+                        val matchIndex = activityItems.indexOfFirst {
+                            it.serviceName == updated.serviceName &&
+                                    it.startDateTime == updated.startDateTime &&
+                                    it.recipientName == updated.recipientName
+                        }
+                        if (matchIndex >= 0) {
+                            activityItems[matchIndex] = activityItems[matchIndex].copy(
+                                status = updated.status.ifBlank { "Đã xác nhận" },
+                                estimatedCost = updated.estimatedCost
+                            )
+                        }
+                    }
                 },
                 onTabSelected = handleTabSelected,
                 onProfileClick = {
