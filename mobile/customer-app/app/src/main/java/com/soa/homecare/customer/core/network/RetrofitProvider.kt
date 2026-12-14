@@ -1,7 +1,6 @@
 package com.soa.homecare.customer.core.network
 
 import com.soa.homecare.customer.core.session.SessionManager
-import com.soa.homecare.customer.feature.booking.data.remote.BookingApiService
 import com.soa.homecare.customer.feature.profile.data.remote.ProfileApiService
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -45,9 +44,5 @@ object RetrofitProvider {
 
     fun createProfileApi(retrofit: Retrofit): ProfileApiService {
         return retrofit.create(ProfileApiService::class.java)
-    }
-
-    fun createBookingApi(retrofit: Retrofit): BookingApiService {
-        return retrofit.create(BookingApiService::class.java)
     }
 }

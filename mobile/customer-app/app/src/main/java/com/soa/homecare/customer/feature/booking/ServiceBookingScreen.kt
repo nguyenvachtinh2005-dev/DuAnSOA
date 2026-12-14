@@ -1,4 +1,4 @@
-package com.soa.homecare.customer.feature.dashboard
+package com.soa.homecare.customer.feature.booking
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -40,68 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
-import java.util.Locale
-
-data class ServiceBookingDraft(
-    val serviceName: String,
-    val optionTitle: String,
-    val timeSlot: String,
-    val recipientName: String,
-    val address: String,
-    val startDateTime: String,
-    val note: String,
-    val estimatedCost: Long,
-    val status: String = "Chờ thanh toán"
-)
-
-private data class ServiceOptionItem(
-    val title: String,
-    val detail: String,
-    val basePrice: Long
-)
-
-fun formatVnd(amount: Long): String {
-    val formatter = NumberFormat.getNumberInstance(Locale("vi", "VN"))
-    return "${formatter.format(amount)}đ"
-}
-
-private fun getOptionsForService(serviceName: String): List<ServiceOptionItem> {
-    return when {
-        serviceName.contains("cao tuổi", ignoreCase = true) -> listOf(
-            ServiceOptionItem("Chăm sóc theo ca (4h)", "Hỗ trợ sinh hoạt, ăn uống, nhắc uống thuốc, trò chuyện", 280_000L),
-            ServiceOptionItem("Chăm sóc theo ngày (8h)", "Theo dõi sức khỏe, vệ sinh cá nhân, vận động nhẹ", 520_000L),
-            ServiceOptionItem("Chăm sóc dài hạn / theo tuần", "Lịch cố định có điều phối viên theo dõi sát", 3_200_000L)
-        )
-        serviceName.contains("điều dưỡng", ignoreCase = true) -> listOf(
-            ServiceOptionItem("Thay băng & chăm sóc vết thương", "Thực hiện vô khuẩn tại nhà theo chỉ định", 220_000L),
-            ServiceOptionItem("Theo dõi dấu hiệu sinh tồn & tiêm", "Huyết áp, đường huyết, tiêm thuốc theo y lệnh", 200_000L),
-            ServiceOptionItem("Chăm sóc ống thông / đặt sonde", "Kiểm tra, vệ sinh và hướng dẫn người nhà", 300_000L)
-        )
-        serviceName.contains("vật lý trị liệu", ignoreCase = true) -> listOf(
-            ServiceOptionItem("Phục hồi vận động cơ - khớp", "Xoa bóp trị liệu, kéo giãn, giảm đau cứng khớp", 320_000L),
-            ServiceOptionItem("Tập đi & thăng bằng tại nhà", "Hỗ trợ tập đứng, bước đi, phòng tránh té ngã", 340_000L),
-            ServiceOptionItem("Phục hồi sau tai biến / chấn thương", "Bài tập chuyên biệt theo từng giai đoạn", 380_000L)
-        )
-        serviceName.contains("sau mổ", ignoreCase = true) -> listOf(
-            ServiceOptionItem("Chăm sóc vết mổ & dẫn lưu", "Kiểm tra dịch, thay băng, ngừa nhiễm trùng", 250_000L),
-            ServiceOptionItem("Hỗ trợ vận động sớm sau phẫu thuật", "Trở mình, ngồi dậy, tập thở nhẹ an toàn", 290_000L),
-            ServiceOptionItem("Theo dõi dinh dưỡng & hồi phục", "Ghi chép tình trạng hằng ngày cho gia đình", 310_000L)
-        )
-        serviceName.contains("mẹ và bé", ignoreCase = true) -> listOf(
-            ServiceOptionItem("Chăm sóc mẹ sau sinh tại nhà", "Hỗ trợ hồi phục, massage thư giãn, gọi sữa", 350_000L),
-            ServiceOptionItem("Tắm bé & massage sơ sinh", "Tắm ấm chuẩn an toàn, chăm sóc rốn và da bé", 240_000L),
-            ServiceOptionItem("Gói combo mẹ & bé theo buổi", "Chăm sóc đồng thời cả mẹ và bé trong 1 buổi", 520_000L)
-        )
-        else -> listOf(
-            ServiceOptionItem("Gói cơ bản theo buổi", "Nhân sự đến hỗ trợ trực tiếp tại nhà", 250_000L),
-            ServiceOptionItem("Gói nâng cao theo lịch", "Linh hoạt sắp xếp thời gian theo nhu cầu", 450_000L)
-        )
-    }
-}
+import com.soa.homecare.customer.feature.dashboard.ServiceCategory
 
 @Composable
-fun ServiceDetailScreen(
+fun ServiceBookingScreen(
     category: ServiceCategory,
     onBookedSuccess: (ServiceBookingDraft) -> Unit,
     onNavigateToPayment: () -> Unit,
@@ -392,44 +334,46 @@ fun ServiceDetailScreen(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            Button(
-                onClick = {
-                    when {
-                        recipientName.isBlank() -> {
-                            errorMessage = "Vui lòng nhập tên người được chăm sóc"
-                            createdDraft = null
+            if (createdDraft == null) {
+                Button(
+                    onClick = {
+                        when {
+                            recipientName.isBlank() -> {
+                                errorMessage = "Vui lòng nhập tên người được chăm sóc"
+                                createdDraft = null
+                            }
+                            address.isBlank() -> {
+                                errorMessage = "Vui lòng nhập địa chỉ thực hiện dịch vụ"
+                                createdDraft = null
+                            }
+                            startDateTime.isBlank() -> {
+                                errorMessage = "Vui lòng nhập ngày và giờ bắt đầu"
+                                createdDraft = null
+                            }
+                            else -> {
+                                errorMessage = null
+                                val draft = ServiceBookingDraft(
+                                    serviceName = category.name,
+                                    optionTitle = selectedOption.title,
+                                    timeSlot = selectedSlot,
+                                    recipientName = recipientName.trim(),
+                                    address = address.trim(),
+                                    startDateTime = startDateTime.trim(),
+                                    note = note.trim(),
+                                    estimatedCost = estimatedCost,
+                                    status = "Chờ thanh toán"
+                                )
+                                createdDraft = draft
+                                onBookedSuccess(draft)
+                            }
                         }
-                        address.isBlank() -> {
-                            errorMessage = "Vui lòng nhập địa chỉ thực hiện dịch vụ"
-                            createdDraft = null
-                        }
-                        startDateTime.isBlank() -> {
-                            errorMessage = "Vui lòng nhập ngày và giờ bắt đầu"
-                            createdDraft = null
-                        }
-                        else -> {
-                            errorMessage = null
-                            val draft = ServiceBookingDraft(
-                                serviceName = category.name,
-                                optionTitle = selectedOption.title,
-                                timeSlot = selectedSlot,
-                                recipientName = recipientName.trim(),
-                                address = address.trim(),
-                                startDateTime = startDateTime.trim(),
-                                note = note.trim(),
-                                estimatedCost = estimatedCost,
-                                status = "Chờ thanh toán"
-                            )
-                            createdDraft = draft
-                            onBookedSuccess(draft)
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text("Đặt lịch")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Đặt lịch")
+                }
             }
 
             OutlinedButton(
