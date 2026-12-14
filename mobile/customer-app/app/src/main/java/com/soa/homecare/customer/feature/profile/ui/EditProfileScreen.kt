@@ -1,22 +1,31 @@
 package com.soa.homecare.customer.feature.profile.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.soa.homecare.customer.core.ui.UiState
-import com.soa.homecare.customer.core.ui.components.AppScreenScaffold
+import com.soa.homecare.customer.core.ui.components.CustomerLayout
+import com.soa.homecare.customer.core.ui.components.CustomerTab
 import com.soa.homecare.customer.core.ui.components.ErrorBannerView
 import com.soa.homecare.customer.core.ui.components.LoadingBox
 
 @Composable
 fun EditProfileScreen(
     viewModel: ProfileViewModel,
+    currentTab: CustomerTab = CustomerTab.HOME,
+    onTabSelected: (CustomerTab) -> Unit = {},
+    onProfileClick: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val profileState by viewModel.profileState.collectAsState()
@@ -39,19 +48,46 @@ fun EditProfileScreen(
         }
     }
 
-    AppScreenScaffold(title = "Chỉnh sửa thông tin cá nhân") { paddingValues ->
+    CustomerLayout(
+        currentTab = currentTab,
+        onBrandClick = onNavigateBack,
+        onProfileClick = onProfileClick,
+        onTabSelected = onTabSelected
+    ) {
         when (val state = profileState) {
             is UiState.Loading -> LoadingBox()
             is UiState.Error -> {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Chỉnh sửa thông tin cá nhân",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = "Quay lại trang chủ",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clickable { onNavigateBack() }
+                        )
+                    }
                     ErrorBannerView(message = state.message)
-                    Button(onClick = { viewModel.loadProfile() }) {
+                    Button(
+                        onClick = { viewModel.loadProfile() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text("Thử lại")
                     }
                 }
@@ -60,11 +96,31 @@ fun EditProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues)
                         .padding(16.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Chỉnh sửa thông tin cá nhân",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = "Quay lại trang chủ",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clickable { onNavigateBack() }
+                        )
+                    }
+
                     if (updateState is UiState.Error) {
                         ErrorBannerView(message = (updateState as UiState.Error).message)
                     }
