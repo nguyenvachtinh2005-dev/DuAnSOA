@@ -1,13 +1,17 @@
 const jwt = require('jsonwebtoken');
 
-const publicPaths = [
+const PUBLIC_PREFIXES = [
     '/health',
     '/api/auth/login',
-    '/api/auth/register'
+    '/api/auth/register',
+    '/api/auth/refresh'
 ];
 
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
+
 function authMiddleware(req, res, next) {
-    if (publicPaths.some((path) => req.originalUrl.startsWith(path))) {
+    const path = req.originalUrl.split('?')[0];
+    if (PUBLIC_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
         return next();
     }
 
@@ -19,14 +23,13 @@ function authMiddleware(req, res, next) {
         });
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = authHeader.slice(7).trim();
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded;
-        // Có thể forward thông tin user qua header cho các service phía sau nếu cần
-        req.headers['x-user-id'] = String(decoded.userId ?? '');
+        req.headers['x-user-id'] = String(decoded.userId ?? decoded.id ?? '');
         req.headers['x-user-role'] = String(decoded.role ?? '');
-        next();
+        return next();
     } catch (err) {
         return res.status(401).json({
             success: false,
