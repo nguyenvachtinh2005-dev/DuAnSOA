@@ -527,6 +527,7 @@ async function deleteAddress(userId, addressId) {
 module.exports = {
     getUserNameById,
     getProfile,
+    createRegistrationProfile,
     updateProfile,
     getRecipients,
     getRecipientById,

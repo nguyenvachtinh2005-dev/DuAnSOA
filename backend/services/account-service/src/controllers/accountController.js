@@ -250,6 +250,7 @@ async function deleteAddress(req, res) {
 module.exports = {
     getUserNameById,
     getProfile,
+    createProfile,
     updateProfile,
     getRecipients,
     getRecipientById,
