@@ -1,6 +1,7 @@
 package com.soa.homecare.customer.data.repository
 
 import com.soa.homecare.customer.core.model.AuthSessionData
+import com.soa.homecare.customer.core.model.CreateProfileRequest
 import com.soa.homecare.customer.core.model.LoginRequest
 import com.soa.homecare.customer.core.model.RegisterCustomerRequest
 import com.soa.homecare.customer.core.network.AuthApiService
@@ -69,6 +70,24 @@ class RemoteAuthRepository(
 
             val session = body.data
                 ?: AuthSessionData(role = REQUIRED_ROLE, accountStatus = "ACTIVE")
+
+            val createdUserId = session.userId ?: session.user?.id
+            if (createdUserId != null && createdUserId > 0) {
+                val profileRes = apiService.createProfile(
+                    CreateProfileRequest(
+                        userId = createdUserId,
+                        fullName = cleanRequest.fullName,
+                        phone = cleanRequest.phone,
+                        dateOfBirth = cleanRequest.dateOfBirth,
+                        gender = cleanRequest.gender
+                    )
+                )
+                if (profileRes.success == false) {
+                    return Result.failure(
+                        Exception(profileRes.message?.trim()?.ifEmpty { null } ?: "Tạo hồ sơ cá nhân thất bại.")
+                    )
+                }
+            }
 
             saveSessionIfSupported(session, fallbackRole = REQUIRED_ROLE)
             Result.success(session)

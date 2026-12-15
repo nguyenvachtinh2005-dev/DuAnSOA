@@ -28,8 +28,8 @@ class FakeAuthRepository(
             displayName = cleanIdentifier
         )
         sessionManager.startSession(
-            token = sessionData.accessToken,
-            role = sessionData.role
+            token = sessionData.accessToken.orEmpty(),
+            role = sessionData.role.orEmpty().ifEmpty { defaultRole }
         )
         return Result.success(sessionData)
     }

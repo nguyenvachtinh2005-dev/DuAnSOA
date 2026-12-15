@@ -11,9 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.soa.homecare.customer.core.network.AuthApiService
+import com.soa.homecare.customer.core.network.RetrofitProvider
 import com.soa.homecare.customer.core.session.SessionManager
 import com.soa.homecare.customer.core.session.TokenStorage
-import com.soa.homecare.customer.data.repository.FakeAuthRepository
+import com.soa.homecare.customer.data.repository.RemoteAuthRepository
 import com.soa.homecare.customer.navigation.AppNavHost
 import com.soa.homecare.customer.ui.theme.CustomerappTheme
 
@@ -23,11 +25,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val tokenStorage = TokenStorage(applicationContext)
-        val sessionManager = SessionManager(tokenStorage)
-        val authRepository = FakeAuthRepository(
+        val app = application as? CustomerApplication
+        val tokenStorage = app?.tokenStorage ?: TokenStorage(applicationContext)
+        val sessionManager = app?.sessionManager ?: SessionManager(tokenStorage)
+
+        val okHttpClient = RetrofitProvider.createOkHttpClient(
             sessionManager = sessionManager,
-            defaultRole = "CUSTOMER"
+            enableLogging = true,
+            clearSessionOnUnauthorized = false
+        )
+        val retrofit = RetrofitProvider.createRetrofit(okHttpClient)
+        val authApiService = retrofit.create(AuthApiService::class.java)
+
+        val authRepository = RemoteAuthRepository(
+            apiService = authApiService,
+            sessionManager = sessionManager
         )
 
         setContent {
