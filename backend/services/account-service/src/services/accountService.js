@@ -48,6 +48,68 @@ async function getProfile(userId) {
     return rows[0] || null;
 }
 
+async function createRegistrationProfile(data) {
+    const {
+        user_id,
+        full_name,
+        phone = null,
+        date_of_birth = null,
+        gender = null,
+        avatar_url = null
+    } = data;
+
+    const userId = Number(user_id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+        throw createError('user_id không hợp lệ.', 400);
+    }
+
+    if (!full_name || String(full_name).trim().length < 2) {
+        throw createError('Họ và tên phải có ít nhất 2 ký tự.', 400);
+    }
+
+    const [creds] = await db.execute(
+        'SELECT id FROM user_credentials WHERE id = ?',
+        [userId]
+    );
+    if (creds.length === 0) {
+        throw createError('Tài khoản không tồn tại.', 404);
+    }
+
+    const validGenders = ['MALE', 'FEMALE', 'OTHER'];
+    if (gender && !validGenders.includes(gender)) {
+        throw createError('Giới tính không hợp lệ.', 400);
+    }
+
+    try {
+        await db.execute(
+            `INSERT INTO user_profiles
+                (user_id, full_name, phone, date_of_birth, gender, avatar_url)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                full_name = VALUES(full_name),
+                phone = VALUES(phone),
+                date_of_birth = VALUES(date_of_birth),
+                gender = VALUES(gender),
+                avatar_url = VALUES(avatar_url)`,
+            [
+                userId,
+                String(full_name).trim(),
+                phone || null,
+                date_of_birth || null,
+                gender || null,
+                avatar_url || null
+            ]
+        );
+
+        return await getProfile(userId);
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            throw createError('Số điện thoại đã được sử dụng.', 409);
+        }
+        throw error;
+    }
+}
+
 async function updateProfile(userId, data) {
     const {
         full_name,
