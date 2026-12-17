@@ -1,0 +1,232 @@
+
+<div class="statistics-page">
+
+  <!-- Tiêu đề -->
+  <div class="page-header">
+    <div>
+      <h1>Báo cáo thống kê</h1>
+      <p>Tổng quan hoạt động hệ thống HomeCare</p>
+    </div>
+  </div>
+
+  <!-- Thông báo tải dữ liệu -->
+  <div *ngIf="loading" class="loading-message">
+    Đang tải dữ liệu thống kê...
+  </div>
+
+  <!-- Thông báo lỗi -->
+  <div *ngIf="errorMessage" class="error-message">
+    {{ errorMessage }}
+  </div>
+
+  <!-- Thống kê tổng quan -->
+  <div class="summary-grid">
+
+    <div class="summary-card" *ngFor="let item of summary">
+
+      <div class="summary-icon">
+        {{ item.icon }}
+      </div>
+
+      <div class="summary-content">
+        <h3>{{ item.title }}</h3>
+        <h2>{{ item.value }}</h2>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Thống kê lịch đặt -->
+  <section class="chart-section">
+
+    <div class="section-header">
+      <div>
+        <h2>Thống kê lịch đặt</h2>
+
+        <span class="section-description">
+          Tổng quan trạng thái lịch đặt
+        </span>
+      </div>
+    </div>
+
+    <div class="booking-list">
+
+      <div class="stat-row" *ngFor="let item of bookingStats">
+
+        <div class="stat-info">
+          <span>{{ item.label }}</span>
+          <strong>{{ item.value }}</strong>
+        </div>
+
+        <div class="stat-progress">
+
+          <div
+            class="stat-progress-bar"
+            [style.width.%]="totalBookings > 0 ? item.value / totalBookings * 100 : 0">
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <!-- Biểu đồ Combo Chart -->
+  <section class="chart-section">
+
+    <div class="section-header chart-header">
+
+      <div>
+        <h2>Doanh thu và tăng trưởng</h2>
+
+        <span class="section-description">
+          Theo dõi doanh thu và tỷ lệ tăng trưởng theo tháng
+        </span>
+      </div>
+
+      <!-- Lọc năm -->
+      <div class="year-filter">
+
+        <label for="yearSelect">
+          Năm thống kê
+        </label>
+
+        <select
+          id="yearSelect"
+          [value]="selectedYear"
+          (change)="onYearChange($event)">
+
+          <option *ngFor="let year of years" [value]="year">
+            {{ year }}
+          </option>
+
+        </select>
+
+      </div>
+
+    </div>
+
+    <!-- Tổng doanh thu năm -->
+    <div class="year-revenue">
+
+      <div>
+
+        <span class="revenue-label">
+          Tổng doanh thu năm {{ selectedYear }}
+        </span>
+
+        <strong class="year-revenue-value">
+          {{ getAnnualRevenue() | number:'1.0-0':'vi-VN' }} triệu đồng
+        </strong>
+
+      </div>
+
+      <span class="revenue-icon">💰</span>
+
+    </div>
+
+    <!-- Combo Chart -->
+    <div class="combo-chart">
+
+      <!-- Chú thích -->
+      <div class="chart-legend">
+
+        <div class="legend-item">
+          <span class="legend-color revenue-color"></span>
+          <span>Doanh thu (triệu đồng)</span>
+        </div>
+
+        <div class="legend-item">
+          <span class="legend-line"></span>
+          <span>Tăng trưởng MoM (%)</span>
+        </div>
+
+      </div>
+
+      <!-- Khu vực biểu đồ -->
+      <div class="combo-chart-container">
+
+        <!-- Trục trái -->
+        <div class="axis-label axis-left">
+          Doanh thu (triệu đồng)
+        </div>
+
+        <!-- Vùng vẽ biểu đồ -->
+        <div class="combo-plot">
+
+          <!-- Các cột doanh thu -->
+          <div class="combo-bars">
+
+            <div
+              class="combo-bar-item"
+              *ngFor="let item of revenueStats">
+
+              <div class="bar-wrapper">
+
+                <span class="combo-revenue-value">
+                  {{ item.value | number:'1.0-1':'vi-VN' }}
+                </span>
+
+                <div
+                  class="combo-bar"
+                  [style.height.%]="item.value / maxRevenue * 85"
+                  [title]="item.month + ': ' + item.value + ' triệu đồng'">
+                </div>
+
+              </div>
+
+              <span class="combo-month">
+                {{ item.month }}
+              </span>
+
+            </div>
+
+          </div>
+
+          <!-- Đường tăng trưởng màu hồng -->
+          <svg
+            class="growth-line-chart"
+            viewBox="0 0 1200 220"
+            preserveAspectRatio="none">
+
+            <polyline
+              [attr.points]="revenueGrowthLine"
+              fill="none"
+              stroke="#F4A7C5"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round">
+            </polyline>
+
+          </svg>
+
+        </div>
+
+        <!-- Trục phải -->
+        <div class="axis-label axis-right">
+          Tăng trưởng (%)
+        </div>
+
+      </div>
+
+      <!-- Ghi chú -->
+      <div class="chart-note">
+
+        <span>
+          Cột xanh: doanh thu từng tháng
+        </span>
+
+        <span>
+          Đường hồng: tỷ lệ tăng trưởng so với tháng trước (MoM)
+        </span>
+
+      </div>
+
+    </div>
+
+  </section>
+
+</div>
