@@ -1,0 +1,151 @@
+
+<div class="service-page">
+  <div class="page-header">
+    <div>
+      <h1>Quản lý dịch vụ</h1>
+      <p>Quản lý các dịch vụ chăm sóc của hệ thống</p>
+    </div>
+
+    <button class="add-btn" (click)="openAddForm()">
+      + Thêm dịch vụ
+    </button>
+  </div>
+
+  <div class="service-summary">
+    <div class="summary-card">
+      <span>Tổng dịch vụ</span>
+      <strong>{{ services.length }}</strong>
+    </div>
+
+    <div class="summary-card">
+      <span>Đang hoạt động</span>
+      <strong>
+        {{ services.filter(s => s.status === 'Đang hoạt động').length }}
+      </strong>
+    </div>
+
+    <div class="summary-card">
+      <span>Ngừng hoạt động</span>
+      <strong>
+        {{ services.filter(s => s.status === 'Ngừng hoạt động').length }}
+      </strong>
+    </div>
+  </div>
+
+  <!-- Trạng thái tải dữ liệu -->
+  <p *ngIf="loading">Đang tải danh sách dịch vụ...</p>
+
+  <!-- Thông báo lỗi -->
+  <p *ngIf="errorMessage" style="color: red">
+    {{ errorMessage }}
+  </p>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Tên dịch vụ</th>
+          <th>Danh mục</th>
+          <th>Giá dịch vụ</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr *ngFor="let service of services; let i = index">
+          <td>{{ i + 1 }}</td>
+
+          <td>
+            <strong>{{ service.name }}</strong>
+            <small>{{ service.description }}</small>
+          </td>
+
+          <td>{{ service.category }}</td>
+
+          <td>{{ service.price | number:'1.0-0' }} đ</td>
+
+          <td>
+            <span
+              class="status"
+              [class.active]="service.status === 'Đang hoạt động'"
+              [class.inactive]="service.status === 'Ngừng hoạt động'"
+            >
+              {{ service.status }}
+            </span>
+          </td>
+
+          <td>
+            <div class="actions">
+              <button class="edit-btn" (click)="editService(service)">
+                Sửa
+              </button>
+
+              <button class="delete-btn" (click)="deleteService(service.id)">
+                Xóa
+              </button>
+            </div>
+          </td>
+        </tr>
+
+        <tr *ngIf="!loading && services.length === 0">
+          <td colspan="6" class="empty">
+            Chưa có dịch vụ nào.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Modal thêm / sửa dịch vụ -->
+  <div class="modal-overlay" *ngIf="showForm">
+    <div class="modal">
+      <h2>
+        {{ isEditing ? 'Cập nhật dịch vụ' : 'Thêm dịch vụ mới' }}
+      </h2>
+
+      <label>Tên dịch vụ</label>
+      <input
+        [(ngModel)]="form.name"
+        placeholder="Nhập tên dịch vụ"
+      >
+
+      <label>Danh mục</label>
+      <select [(ngModel)]="form.category_id">
+        <option [ngValue]="0">-- Chọn danh mục --</option>
+
+        <option
+          *ngFor="let category of categories"
+          [ngValue]="category.id"
+        >
+          {{ category.name }}
+        </option>
+      </select>
+
+      <label>Giá dịch vụ (VNĐ)</label>
+      <input
+        type="number"
+        [(ngModel)]="form.price"
+        min="1"
+        placeholder="Nhập giá dịch vụ"
+      >
+
+      <label>Mô tả</label>
+      <textarea
+        [(ngModel)]="form.description"
+        placeholder="Nhập mô tả dịch vụ"
+      ></textarea>
+
+      <div class="modal-actions">
+        <button class="cancel-btn" (click)="closeForm()">
+          Hủy
+        </button>
+
+        <button class="save-btn" (click)="saveService()">
+          Lưu
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

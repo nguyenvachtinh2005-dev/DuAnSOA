@@ -13,6 +13,7 @@ const DEFAULT_ADMIN_NAV_ITEMS: SidebarNavItem[] = [
   { label: 'Trang chủ', route: '/admin/dashboard', icon: '⌂', exact: true },
   { label: 'Quản lý tài khoản', route: '/admin/accounts', icon: '👥' },
   { label: 'Quản lý đơn', route: '/admin/orders', icon: '📋' },
+  { label: 'Quản lý dịch vụ', route: '/admin/services', icon: '🩺' },
   { label: 'Thống kê & báo cáo', route: '/admin/reports', icon: '📊' },
 ];
 
