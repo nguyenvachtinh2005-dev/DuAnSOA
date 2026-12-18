@@ -74,6 +74,15 @@ async function getProfile(req, res) {
     }
 }
 
+async function createProfile(req, res) {
+    try {
+        const result = await accountService.createRegistrationProfile(req.body);
+        return sendSuccess(res, 'Tạo hồ sơ cá nhân thành công.', result, 201);
+    } catch (error) {
+        return handleError(res, error);
+    }
+}
+
 async function updateProfile(req, res) {
     try {
         const result = await accountService.updateProfile(
@@ -241,6 +250,7 @@ async function deleteAddress(req, res) {
 module.exports = {
     getUserNameById,
     getProfile,
+    createProfile,
     updateProfile,
     getRecipients,
     getRecipientById,

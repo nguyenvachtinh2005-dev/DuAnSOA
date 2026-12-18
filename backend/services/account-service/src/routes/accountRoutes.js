@@ -7,6 +7,8 @@ const {
     authorizeRoles
 } = require('../middleware/authMiddleware');
 
+router.post('/profile', accountController.createProfile);
+
 router.use(authenticateToken);
 
 // ==================== USER PROFILE ====================
