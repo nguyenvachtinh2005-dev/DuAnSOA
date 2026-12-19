@@ -53,7 +53,9 @@ import com.soa.homecare.caregiver.ui.theme.CaregiverPrimary
 import com.soa.homecare.caregiver.ui.theme.CaregiverPrimarySoft
 import com.soa.homecare.caregiver.ui.theme.CaregiverSkySoft
 import com.soa.homecare.caregiver.ui.theme.CaregiverTextPrimary
-import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -236,7 +238,7 @@ private fun CaregiverOverviewContent(
                         val profile = profileState.data
                         if (profile == null) {
                             Text(
-                                text = "Chưa có dữ liệu hồ sơ (mock)",
+                                text = "Chưa có hồ sơ chuyên môn",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
