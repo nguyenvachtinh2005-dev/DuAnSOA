@@ -16,14 +16,14 @@ import com.soa.homecare.caregiver.core.session.TokenStorage
 import com.soa.homecare.caregiver.data.remote.CaregiverLoginApi
 import com.soa.homecare.caregiver.data.repository.GatewayCaregiverAuthRepository
 import com.soa.homecare.caregiver.navigation.CaregiverAppNavHost
-import com.soa.homecare.caregiver.ui.theme.HomecareCaregiverTheme
+import com.soa.homecare.caregiver.ui.theme.CaregiverDashboardTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HomecareCaregiverTheme {
+            CaregiverDashboardTheme {
                 val context = LocalContext.current
                 val tokenStorage = remember(context) {
                     TokenStorage(context.applicationContext)
