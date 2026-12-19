@@ -1,4 +1,4 @@
-package com.soa.homecare.caregiver
+﻿package com.soa.homecare.caregiver
 
 import com.google.gson.Gson
 import com.soa.homecare.caregiver.feature.account.Document
@@ -10,7 +10,7 @@ import retrofit2.http.POST
 
 class DocumentTest {
     @Test fun pendingIncludesChangesToApprovedDocuments() {
-        val json = """{"verification_status":"APPROVED","pending_change":{"action":"DELETE"}}"""
+        val json = """{"id":1,"document_name":"A","document_type":"B","document_url":"https://example.org","verification_status":"APPROVED","pending_change":{"action":"DELETE"}}"""
         val doc = Gson().fromJson(json, Document::class.java)
         assertTrue(doc.pending)
         assertFalse(doc.copy(change = null).pending)
