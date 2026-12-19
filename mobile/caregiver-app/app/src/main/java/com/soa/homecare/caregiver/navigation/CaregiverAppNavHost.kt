@@ -215,31 +215,15 @@ fun CaregiverAppNavHost(
                 return@composable
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text("Trang chủ người chăm sóc", style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Vai trò: ${sessionManager.getRole() ?: "CAREGIVER"}")
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(onClick = { navController.navigate(CaregiverRoutes.PROFILE) }) {
-                    Text("Hồ sơ của tôi")
-                }
-                Button(
-                    onClick = {
-                        sessionManager.clearSession()
-                        navController.navigate(CaregiverRoutes.LOGIN) {
-                            popUpTo(CaregiverRoutes.HOME) { inclusive = true }
-                        }
+            com.soa.homecare.caregiver.feature.home.CaregiverMainScreen(
+                onOpenProfile = { navController.navigate(CaregiverRoutes.PROFILE) },
+                onLogout = {
+                    sessionManager.clearSession()
+                    navController.navigate(CaregiverRoutes.LOGIN) {
+                        popUpTo(CaregiverRoutes.HOME) { inclusive = true }
                     }
-                ) {
-                    Text("Đăng xuất")
                 }
-            }
+            )
         }
 
         composable(CaregiverRoutes.PROFILE) {
