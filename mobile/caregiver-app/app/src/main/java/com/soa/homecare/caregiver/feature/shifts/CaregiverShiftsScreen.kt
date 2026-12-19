@@ -179,7 +179,7 @@ fun CaregiverShiftsScreen(state: ShiftsState, vm: CaregiverShiftsViewModel, acti
                                 else -> shift.bookingStatus
                             })
                             when (shift.bookingStatus) {
-                                "CONFIRMED" -> Button(
+                                "PENDING", "CONFIRMED" -> Button(
                                     onClick = { vm.start(shift.id) },
                                     enabled = state.processingId == null
                                 ) { Text("Bắt đầu ca") }
