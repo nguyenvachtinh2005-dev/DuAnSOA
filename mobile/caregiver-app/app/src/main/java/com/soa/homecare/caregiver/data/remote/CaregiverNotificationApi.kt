@@ -16,6 +16,6 @@ interface CaregiverNotificationApi {
     @GET("api/notifications")
     suspend fun list(
         @Query("limit") limit: Int,
-        @Query("page") page: Int = 1
+        @Query("before") before: Long? = null
     ): ApiResponse<List<CaregiverNotification>>
 }

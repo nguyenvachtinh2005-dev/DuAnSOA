@@ -35,7 +35,6 @@ data class NotificationState(
     val items: UiState<List<CaregiverNotification>> = UiState.Loading,
     val canLoadMore: Boolean = false,
     val loadingMore: Boolean = false,
-    val nextPage: Int = 1,
     val pageError: String? = null
 )
 
@@ -48,31 +47,31 @@ class CaregiverNotificationsViewModel(private val api: CaregiverNotificationApi)
     fun refresh() {
         if (_state.value.loadingMore) return
         _state.value = NotificationState()
-        fetch(1, emptyList())
+        fetch(null, emptyList())
     }
 
     fun loadMore() {
         val previous = _state.value
         if (!previous.canLoadMore || previous.loadingMore) return
         val items = (previous.items as? UiState.Success)?.data.orEmpty()
+        val before = items.lastOrNull()?.id ?: return
         _state.update { it.copy(loadingMore = true, pageError = null) }
-        fetch(previous.nextPage, items)
+        fetch(before, items)
     }
 
-    private fun fetch(pageNumber: Int, previous: List<CaregiverNotification>) {
+    private fun fetch(before: Long?, previous: List<CaregiverNotification>) {
         viewModelScope.launch {
-            gatewayCall { api.list(PAGE_SIZE, pageNumber) }.requireData().fold(
+            gatewayCall { api.list(PAGE_SIZE, before) }.requireData().fold(
                 onSuccess = { page ->
                     _state.value = NotificationState(
-                        items = UiState.Success((previous + page).distinctBy { it.id }),
-                        nextPage = pageNumber + 1,
+                        items = UiState.Success(previous + page),
                         canLoadMore = page.size == PAGE_SIZE
                     )
                 },
                 onFailure = { error ->
                     val message = error.message ?: "Không thể tải thông báo."
                     _state.update {
-                        if (pageNumber == 1) NotificationState(items = UiState.Error(message))
+                        if (before == null) NotificationState(items = UiState.Error(message))
                         else it.copy(loadingMore = false, pageError = message)
                     }
                 }
