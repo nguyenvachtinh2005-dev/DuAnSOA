@@ -219,7 +219,7 @@ private fun CaregiverOverviewContent(
                         val profile = profileState.data
                         if (profile == null) {
                             Text(
-                                text = "Chưa có dữ liệu hồ sơ (mock)",
+                                text = "Chưa có hồ sơ chuyên môn",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
