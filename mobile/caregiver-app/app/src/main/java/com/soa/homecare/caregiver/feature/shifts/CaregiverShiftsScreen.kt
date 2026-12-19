@@ -123,19 +123,27 @@ class CaregiverShiftsViewModel(private val api: CaregiverAssignmentApi) : ViewMo
     }
 }
 
+internal fun CaregiverAssignment.isActiveShift() =
+    assignmentStatus == "ACCEPTED" && bookingStatus == "IN_PROGRESS"
+
+internal fun CaregiverAssignment.isInvitation() =
+    assignmentStatus == "ASSIGNED" && bookingStatus == "PENDING"
+
 @Composable
-fun CaregiverShiftsScreen(state: ShiftsState, vm: CaregiverShiftsViewModel) {
+fun CaregiverShiftsScreen(state: ShiftsState, vm: CaregiverShiftsViewModel, activeOnly: Boolean) {
     when (val result = state.assignments) {
         UiState.Idle, UiState.Loading -> LoadingBox()
         is UiState.Error -> ErrorBannerView(result.message, onRetry = vm::load)
         is UiState.Success -> {
-            val invitations = result.data.filter { it.assignmentStatus == "ASSIGNED" && it.bookingStatus == "PENDING" }
-            val accepted = result.data.filter { it.assignmentStatus == "ACCEPTED" }
+            val invitations = if (activeOnly) emptyList() else result.data.filter { it.isInvitation() }
+            val accepted = result.data.filter {
+                if (activeOnly) it.isActiveShift() else it.assignmentStatus == "ACCEPTED"
+            }.sortedBy { it.scheduledStart }
             LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
-                    Text("Lời mời chăm sóc", style = MaterialTheme.typography.titleLarge)
+                    if (!activeOnly) Text("Lời mời chăm sóc", style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = vm::load, enabled = state.processingId == null) { Text("Làm mới") }
-                    if (invitations.isEmpty()) Text("Bạn chưa có lời mời chờ phản hồi.")
+                    if (!activeOnly && invitations.isEmpty()) Text("Bạn chưa có lời mời chờ phản hồi.")
                     state.feedback?.let { Text(it) }
                     if (state.completion == null) state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -155,8 +163,8 @@ fun CaregiverShiftsScreen(state: ShiftsState, vm: CaregiverShiftsViewModel) {
                     }
                 }
                 item {
-                    Text("Ca đã nhận", style = MaterialTheme.typography.titleLarge)
-                    if (accepted.isEmpty()) Text("Bạn chưa nhận ca nào.")
+                    if (!activeOnly) Text("Đơn khách đã đặt", style = MaterialTheme.typography.titleLarge)
+                    if (accepted.isEmpty()) Text(if (activeOnly) "Không có ca đang thực hiện." else "Chưa có đơn đã nhận.")
                 }
                 items(accepted, key = { it.id }) { shift ->
                     Card(Modifier.fillMaxWidth()) {
@@ -171,11 +179,11 @@ fun CaregiverShiftsScreen(state: ShiftsState, vm: CaregiverShiftsViewModel) {
                                 else -> shift.bookingStatus
                             })
                             when (shift.bookingStatus) {
-                                "PENDING", "CONFIRMED" -> Button(
+                                "CONFIRMED" -> Button(
                                     onClick = { vm.start(shift.id) },
                                     enabled = state.processingId == null
                                 ) { Text("Bắt đầu ca") }
-                                "IN_PROGRESS" -> Button(
+                                "IN_PROGRESS" -> if (activeOnly) Button(
                                     onClick = { vm.editCompletion(CompletionDraft(shift.id)) },
                                     enabled = state.processingId == null
                                 ) { Text("Ghi kết quả hoàn thành") }
