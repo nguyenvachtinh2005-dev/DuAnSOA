@@ -1,5 +1,6 @@
 package com.soa.homecare.caregiver.navigation
 
+import com.soa.homecare.caregiver.feature.account.DocumentSection
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -152,8 +153,13 @@ fun CaregiverAppNavHost(
 
             CaregiverMainScreen(
                 profileRepository = profileRepository,
-                onOpenPersonalInfo = {
-                    navController.navigate(CaregiverRoutes.PERSONAL_INFO) { launchSingleTop = true }
+                accountContent = {
+                    val vm: PersonalInfoViewModel = viewModel {
+                        PersonalInfoViewModel(retrofit.create(PersonalInfoApi::class.java))
+                    }
+                    val state by vm.state.collectAsState()
+                    PersonalInfoScreen(state, vm)
+                    DocumentSection(profileRepository, retrofit)
                 },
                 onOpenProfile = {
                     navController.navigate(CaregiverRoutes.PROFILE) { launchSingleTop = true }
@@ -166,16 +172,6 @@ fun CaregiverAppNavHost(
                     }
                 }
             )
-        }
-
-        composable(CaregiverRoutes.PERSONAL_INFO) {
-            ProtectedDestination(sessionManager, navController) {
-                val vm: PersonalInfoViewModel = viewModel {
-                    PersonalInfoViewModel(retrofit.create(PersonalInfoApi::class.java))
-                }
-                val state by vm.state.collectAsState()
-                PersonalInfoScreen(state, vm) { navController.popBackStack() }
-            }
         }
 
         composable(CaregiverRoutes.PROFILE) {
