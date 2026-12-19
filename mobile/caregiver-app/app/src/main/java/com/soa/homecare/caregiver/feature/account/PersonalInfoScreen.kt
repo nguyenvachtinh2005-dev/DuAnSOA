@@ -11,7 +11,6 @@ import com.soa.homecare.caregiver.core.ui.components.ErrorBannerView
 import com.soa.homecare.caregiver.core.ui.components.LoadingBox
 import com.soa.homecare.caregiver.data.remote.PersonalInfo
 import com.soa.homecare.caregiver.data.remote.PersonalInfoApi
-import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
