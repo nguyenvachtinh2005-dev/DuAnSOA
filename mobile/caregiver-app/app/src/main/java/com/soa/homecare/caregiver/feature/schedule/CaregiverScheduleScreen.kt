@@ -114,7 +114,7 @@ fun CaregiverScheduleScreen(state: ScheduleState, vm: CaregiverScheduleViewModel
             val draft = state.draft
             if (draft == null) {
                 Button(onClick = { vm.edit(WorkSchedule(0, LocalDate.now().toString(), "", "", "AVAILABLE", null)) }) {
-                    Text("Thêm khung giờ")
+                    Text("Đăng ký ca làm việc")
                 }
                 if (result.data.isEmpty()) Text("Bạn chưa có lịch làm việc.")
                 result.data.forEach { schedule ->
