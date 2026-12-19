@@ -1,9 +1,7 @@
 package com.soa.homecare.caregiver.feature.home
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,55 +12,49 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MedicalServices
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.soa.homecare.caregiver.core.model.CaregiverProfile
+import com.soa.homecare.caregiver.core.model.CaregiverHomeOverview
+import com.soa.homecare.caregiver.core.model.CaregiverProfileSummary
+import com.soa.homecare.caregiver.core.model.CaregiverBookingSummary
 import com.soa.homecare.caregiver.core.ui.UiState
-import com.soa.homecare.caregiver.core.ui.components.AppScreenScaffold
+import com.soa.homecare.caregiver.core.ui.components.CaregiverLayout
+import com.soa.homecare.caregiver.core.ui.components.CaregiverTab
+import com.soa.homecare.caregiver.core.ui.components.EmptyStateView
+import com.soa.homecare.caregiver.ui.theme.CaregiverBorder
+import com.soa.homecare.caregiver.ui.theme.CaregiverDashboardTheme
+import com.soa.homecare.caregiver.ui.theme.CaregiverDark
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimary
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimarySoft
+import com.soa.homecare.caregiver.ui.theme.CaregiverSkySoft
+import com.soa.homecare.caregiver.ui.theme.CaregiverTextPrimary
+import androidx.compose.runtime.*
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
-import com.soa.homecare.caregiver.feature.auth.CaregiverInputBorder
-import com.soa.homecare.caregiver.feature.auth.CaregiverMintBg
-import com.soa.homecare.caregiver.feature.auth.CaregiverSkyBg
-import com.soa.homecare.caregiver.feature.auth.CaregiverTeal
-import com.soa.homecare.caregiver.feature.auth.CaregiverTealDark
-import com.soa.homecare.caregiver.feature.auth.CaregiverTextDark
-import com.soa.homecare.caregiver.feature.profile.verificationStatusLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,81 +64,80 @@ private val dashboardDateFormat = DateTimeFormatter.ofPattern(
     Locale.forLanguageTag("vi-VN")
 )
 
-private enum class MainTab(val label: String, val icon: ImageVector) {
-    HOME("Trang chủ", Icons.Outlined.Home),
-    SHIFTS("Ca chăm sóc", Icons.Outlined.MedicalServices),
-    SCHEDULE("Lịch làm việc", Icons.Outlined.CalendarMonth),
-    ACCOUNT("Tài khoản", Icons.Outlined.Person)
-}
-
 @Composable
 fun CaregiverMainScreen(
-    profileRepository: CaregiverProfileRepository,
-    onOpenProfile: () -> Unit,
-    onOpenPersonalInfo: () -> Unit,
-    onOpenAreas: () -> Unit,
-    scheduleContent: @Composable () -> Unit,
-    shiftsContent: @Composable () -> Unit,
-    onLogout: () -> Unit
+    profileRepository: CaregiverProfileRepository? = null,
+    onOpenProfile: () -> Unit = {},
+    accountContent: @Composable () -> Unit = {},
+    onOpenAreas: () -> Unit = {},
+    scheduleContent: @Composable () -> Unit = {},
+    shiftsContent: @Composable () -> Unit = {},
+    bookingsContent: @Composable () -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
-    var showNotifications by rememberSaveable { mutableStateOf(false) }
-    val chromeAccent = if (isSystemInDarkTheme()) CaregiverMintBg else CaregiverTealDark
-    BackHandler(enabled = selectedTab != MainTab.HOME) { selectedTab = MainTab.HOME }
+    var currentTab by rememberSaveable { mutableStateOf(CaregiverTab.HOME) }
 
-    AppScreenScaffold(
-        title = selectedTab.label,
-        actions = {
-            IconButton(onClick = { showNotifications = true }) {
-                Icon(Icons.Outlined.Notifications, contentDescription = "Thông báo", tint = chromeAccent)
-            }
-        },
-        bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label, textAlign = TextAlign.Center) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = CaregiverTealDark,
-                            selectedTextColor = chromeAccent,
-                            indicatorColor = CaregiverMintBg
-                        )
-                    )
-                }
-            }
-        }
+    var retry by remember { mutableIntStateOf(0) }
+    val dashboardState by produceState<UiState<CaregiverHomeOverview>>(UiState.Loading, profileRepository, retry) {
+        value = UiState.Loading
+        value = profileRepository?.load()?.fold(
+            onSuccess = { profile ->
+                UiState.Success(CaregiverHomeOverview(profile = profile?.let {
+                    CaregiverProfileSummary(it.qualification.orEmpty(), it.experienceYears.toInt(),
+                        it.licenseNumber.orEmpty(), it.verificationStatus.orEmpty(), it.rejectionReason)
+                }))
+            },
+            onFailure = { UiState.Error(it.message ?: "Không thể tải hồ sơ.") }
+        ) ?: UiState.Success(CaregiverHomeOverview())
+    }
+
+    CaregiverLayout(
+        currentTab = currentTab,
+        onTabSelected = { currentTab = it }
     ) {
-        when (selectedTab) {
-            MainTab.HOME -> CaregiverOverview(
-                repository = profileRepository,
-                onOpenShifts = { selectedTab = MainTab.SHIFTS },
-                onOpenSchedule = { selectedTab = MainTab.SCHEDULE },
+        when (currentTab) {
+            CaregiverTab.HOME -> CaregiverOverviewContent(
+                dashboardState = dashboardState,
+                onRetry = { retry++ },
                 onOpenProfile = onOpenProfile
             )
-            MainTab.SHIFTS -> shiftsContent()
-            MainTab.SCHEDULE -> scheduleContent()
-            MainTab.ACCOUNT -> Column(
+
+            CaregiverTab.SHIFTS -> shiftsContent()
+
+            CaregiverTab.SCHEDULE -> Column {
+                var showSchedule by rememberSaveable { mutableStateOf(false) }
+                androidx.activity.compose.BackHandler(enabled = showSchedule) { showSchedule = false }
+                OutlinedButton(
+                    onClick = { showSchedule = !showSchedule },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    Text(if (showSchedule) "Đơn khách đã đặt" else "Đăng ký ca làm việc")
+                }
+                if (showSchedule) scheduleContent() else bookingsContent()
+            }
+
+            CaregiverTab.EARNINGS -> EmptyStateView(
+                title = "Thu nhập theo ngày, tuần và tháng",
+                description = "Chưa có dữ liệu từ hệ thống."
+            )
+
+            CaregiverTab.ACCOUNT -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Card(onClick = onOpenPersonalInfo, modifier = Modifier.fillMaxWidth()) {
-                    ListItem(headlineContent = { Text("Thông tin cá nhân") })
-                }
+                accountContent()
                 Card(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
                     ListItem(
                         headlineContent = { Text("Hồ sơ của tôi") },
-                        supportingContent = { Text("Xem và chỉnh sửa hồ sơ chuyên môn") },
+                        supportingContent = { Text("Xem hồ sơ chuyên môn") },
                         leadingContent = { Icon(Icons.Outlined.Person, contentDescription = null) }
                     )
                 }
-                Card(onClick = onOpenAreas, modifier = Modifier.fillMaxWidth()) {
-                    ListItem(headlineContent = { Text("Khu vực hoạt động") })
+                OutlinedButton(onClick = onOpenAreas, modifier = Modifier.fillMaxWidth()) {
+                    Text("Khu vực phục vụ")
                 }
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
@@ -155,40 +146,32 @@ fun CaregiverMainScreen(
             }
         }
     }
-
-    if (showNotifications) {
-        AlertDialog(
-            onDismissRequest = { showNotifications = false },
-            icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
-            title = { Text("Thông báo") },
-            text = { Text("Tính năng thông báo chưa kết nối với hệ thống.") },
-            confirmButton = {
-                TextButton(onClick = { showNotifications = false }) { Text("Đóng") }
-            }
-        )
-    }
 }
 
 @Composable
-private fun CaregiverOverview(
-    repository: CaregiverProfileRepository,
-    onOpenShifts: () -> Unit,
-    onOpenSchedule: () -> Unit,
+private fun CaregiverOverviewContent(
+    dashboardState: UiState<CaregiverHomeOverview>,
+    onRetry: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
-    var retryCount by rememberSaveable { mutableStateOf(0) }
-    val profileState by produceState<UiState<CaregiverProfile?>>(UiState.Loading, repository, retryCount) {
-        value = UiState.Loading
-        value = repository.load().fold(
-            onSuccess = { UiState.Success(it) },
-            onFailure = { UiState.Error(it.message ?: "Không thể tải hồ sơ.") }
-        )
+    val dashboard = (dashboardState as? UiState.Success)?.data
+    val greeting = dashboard?.accountHolderName
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { "Xin chào, $it!" }
+        ?: "Xin chào!"
+    val profileState: UiState<CaregiverProfileSummary?> = when (dashboardState) {
+        UiState.Idle -> UiState.Idle
+        UiState.Loading -> UiState.Loading
+        is UiState.Error -> UiState.Error(dashboardState.message)
+        is UiState.Success -> UiState.Success(dashboardState.data.profile)
     }
+    val featuredBooking: CaregiverBookingSummary? = dashboard?.featuredBooking
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(CaregiverMintBg, CaregiverSkyBg)))
+            .background(Brush.verticalGradient(listOf(CaregiverPrimarySoft, CaregiverSkySoft)))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -197,19 +180,19 @@ private fun CaregiverOverview(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    brush = Brush.horizontalGradient(listOf(CaregiverTealDark, CaregiverTeal)),
+                    brush = Brush.horizontalGradient(listOf(CaregiverDark, CaregiverPrimary)),
                     shape = MaterialTheme.shapes.extraLarge
                 )
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                LocalDate.now().format(dashboardDateFormat),
-                color = CaregiverMintBg,
+                text = LocalDate.now().format(dashboardDateFormat),
+                color = CaregiverPrimarySoft,
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                "Xin chào!",
+                text = greeting,
                 color = Color.White,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
@@ -218,8 +201,11 @@ private fun CaregiverOverview(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = CaregiverTextDark),
-            border = BorderStroke(1.dp, CaregiverInputBorder),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White,
+                contentColor = CaregiverTextPrimary
+            ),
+            border = BorderStroke(1.dp, CaregiverBorder),
             shape = MaterialTheme.shapes.large
         ) {
             Column(
@@ -230,88 +216,132 @@ private fun CaregiverOverview(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = CaregiverTeal)
+                    Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = CaregiverPrimary)
                     Text("Xác minh hồ sơ", style = MaterialTheme.typography.titleMedium)
                 }
-                when (val state = profileState) {
+
+                when (profileState) {
                     UiState.Idle, UiState.Loading -> Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            color = CaregiverTeal,
+                            color = CaregiverPrimary,
                             strokeWidth = 2.dp
                         )
                         Text("Đang tải trạng thái xác minh…", style = MaterialTheme.typography.bodyMedium)
                     }
+
                     is UiState.Error -> {
-                        Text(state.message, style = MaterialTheme.typography.bodyMedium)
+                        Text(profileState.message, style = MaterialTheme.typography.bodyMedium)
                         TextButton(
-                            onClick = { retryCount++ },
-                            colors = ButtonDefaults.textButtonColors(contentColor = CaregiverTealDark)
-                        ) { Text("Thử lại") }
-                    }
-                    is UiState.Success -> {
-                        val profile = state.data
-                        Text(
-                            if (profile == null) "Bạn chưa tạo hồ sơ chuyên môn"
-                            else verificationStatusLabel(profile.verificationStatus),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (profile?.verificationStatus == "REJECTED") {
-                            profile.rejectionReason?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                            onClick = onRetry,
+                            colors = ButtonDefaults.textButtonColors(contentColor = CaregiverDark)
+                        ) {
+                            Text("Thử lại")
                         }
+                    }
+
+                    is UiState.Success -> {
+                        val profile = profileState.data
                         if (profile == null) {
+                            Text(
+                                text = "Chưa có dữ liệu hồ sơ (mock)",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Button(
                                 onClick = onOpenProfile,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = CaregiverTeal,
+                                    containerColor = CaregiverPrimary,
                                     contentColor = Color.White
                                 )
-                            ) { Text("Tạo hồ sơ") }
+                            ) {
+                                Text("Tạo hồ sơ")
+                            }
+                        } else {
+                            Text(
+                                text = statusLabel(profile.verificationStatus),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${profile.qualification} • ${profile.experienceYears} năm kinh nghiệm",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (profile.verificationStatus == "REJECTED" && !profile.rejectionReason.isNullOrBlank()) {
+                                Text(profile.rejectionReason, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Lối tắt",
-                color = CaregiverTextDark,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            DashboardShortcut(MainTab.SHIFTS.label, MainTab.SHIFTS.icon, onOpenShifts)
-            DashboardShortcut(MainTab.SCHEDULE.label, MainTab.SCHEDULE.icon, onOpenSchedule)
-            DashboardShortcut("Hồ sơ của tôi", MainTab.ACCOUNT.icon, onOpenProfile)
+        if (featuredBooking != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White,
+                    contentColor = CaregiverTextPrimary
+                ),
+                border = BorderStroke(1.dp, CaregiverBorder),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Assignment, contentDescription = null, tint = CaregiverPrimary)
+                        Text(
+                            text = if (featuredBooking.isCurrent) "Đơn đang làm" else "Đơn gần nhất",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Text(
+                        text = featuredBooking.serviceName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = featuredBooking.timeRangeLabel,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = bookingStatusLabel(featuredBooking.status),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
         }
     }
 }
 
+private fun statusLabel(status: String): String = when (status.uppercase()) {
+    "APPROVED" -> "Đã xác minh"
+    "PENDING" -> "Đang chờ duyệt"
+    "REJECTED" -> "Bị từ chối"
+    else -> status
+}
+
+private fun bookingStatusLabel(status: String): String = when (status.uppercase()) {
+    "IN_PROGRESS" -> "Đang thực hiện"
+    "CONFIRMED" -> "Đã xác nhận"
+    "COMPLETED" -> "Đã hoàn thành"
+    "CANCELLED" -> "Đã hủy"
+    "PENDING" -> "Chờ xác nhận"
+    else -> status
+}
+
+@Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun DashboardShortcut(label: String, icon: ImageVector, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White, contentColor = CaregiverTextDark),
-        border = BorderStroke(1.dp, CaregiverInputBorder),
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = CaregiverTeal)
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = CaregiverTeal
-            )
-        }
+private fun CaregiverMainScreenPreview() {
+    CaregiverDashboardTheme {
+        CaregiverMainScreen()
     }
 }
