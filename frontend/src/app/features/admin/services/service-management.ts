@@ -1,13 +1,6 @@
-
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
-import {
-  ServiceManagementService,
-  CareService as ApiCareService,
-  CareCategory
-} from './service-management.service';
 
 type ServiceStatus = 'Đang hoạt động' | 'Ngừng hoạt động';
 
@@ -16,18 +9,16 @@ interface CareService {
   category_id: number;
   name: string;
   category: string;
-  price: number;
   description: string;
   status: ServiceStatus;
 }
 
-interface ServiceForm {
-  category_id: number;
+interface ServicePackage {
+  id: number;
+  care_service_id: number;
   name: string;
-  category: string;
-  price: number;
   description: string;
-  status: ServiceStatus;
+  price_per_hour: number;
 }
 
 @Component({
@@ -35,182 +26,274 @@ interface ServiceForm {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './service-management.html',
-  styleUrl: './service-management.scss',
+  styleUrl: './service-management.scss'
 })
 export class ServiceManagement implements OnInit {
 
   services: CareService[] = [];
-  categories: CareCategory[] = [];
+  packages: ServicePackage[] = [];
 
   loading = false;
+  deletingId: number | null = null;
   errorMessage = '';
 
-  showForm = false;
-  isEditing = false;
-  editingId: number | null = null;
+  showPackagesModal = false;
+  showPackageForm = false;
+  selectedService: CareService | null = null;
 
-  form: ServiceForm = this.emptyForm();
+  isEditingPackage = false;
+  editingPackageId: number | null = null;
 
-  constructor(
-    private serviceManagementService: ServiceManagementService
-  ) {}
+  packageForm = {
+    name: '',
+    description: '',
+    price_per_hour: 0
+  };
 
   ngOnInit(): void {
-    this.loadCategories();
-    this.loadServices();
+    this.loadMockData();
   }
 
-  emptyForm(): ServiceForm {
-    return {
-      category_id: 0,
-      name: '',
-      category: '',
-      price: 0,
-      description: '',
-      status: 'Đang hoạt động'
-    };
-  }
-
-  loadCategories(): void {
-    this.serviceManagementService.getCategories().subscribe({
-      next: (response) => {
-        this.categories = response.data || [];
-      },
-      error: (error) => {
-        console.error('Lỗi tải danh mục:', error);
-      }
-    });
-  }
-
-  loadServices(): void {
+  // Dữ liệu dịch vụ mẫu
+  loadMockData(): void {
     this.loading = true;
-    this.errorMessage = '';
 
-    this.serviceManagementService.getServices().subscribe({
-      next: (response) => {
-        this.services = (response.data || []).map(
-          (item: ApiCareService) => this.mapService(item)
-        );
-
-        this.loading = false;
+    this.services = [
+      {
+        id: 1,
+        category_id: 1,
+        name: 'Chăm sóc người cao tuổi cơ bản',
+        category: 'Chăm sóc người cao tuổi',
+        description: 'Hỗ trợ sinh hoạt và chăm sóc sức khỏe hằng ngày.',
+        status: 'Đang hoạt động'
       },
-      error: (error) => {
-        console.error('Lỗi tải dịch vụ:', error);
-
-        this.errorMessage =
-          'Không thể tải danh sách dịch vụ. Vui lòng kiểm tra Care Service.';
-
-        this.loading = false;
+      {
+        id: 2,
+        category_id: 1,
+        name: 'Chăm sóc người cao tuổi chuyên sâu',
+        category: 'Chăm sóc người cao tuổi',
+        description: 'Chăm sóc và theo dõi sức khỏe chuyên sâu.',
+        status: 'Đang hoạt động'
+      },
+      {
+        id: 3,
+        category_id: 2,
+        name: 'Chăm sóc người bệnh tại nhà',
+        category: 'Chăm sóc người bệnh',
+        description: 'Hỗ trợ người bệnh trong quá trình hồi phục.',
+        status: 'Đang hoạt động'
+      },
+      {
+        id: 4,
+        category_id: 2,
+        name: 'Hỗ trợ phục hồi sau bệnh',
+        category: 'Chăm sóc người bệnh',
+        description: 'Hỗ trợ sinh hoạt và phục hồi thể trạng.',
+        status: 'Đang hoạt động'
+      },
+      {
+        id: 5,
+        category_id: 3,
+        name: 'Chăm sóc mẹ sau sinh',
+        category: 'Chăm sóc mẹ và bé',
+        description: 'Hỗ trợ chăm sóc mẹ trong giai đoạn sau sinh.',
+        status: 'Đang hoạt động'
+      },
+      {
+        id: 6,
+        category_id: 3,
+        name: 'Chăm sóc trẻ sơ sinh',
+        category: 'Chăm sóc mẹ và bé',
+        description: 'Hỗ trợ chăm sóc trẻ sơ sinh tại nhà.',
+        status: 'Đang hoạt động'
+      },
+      {
+        id: 7,
+        category_id: 4,
+        name: 'Hỗ trợ việc nhà',
+        category: 'Hỗ trợ sinh hoạt',
+        description: 'Hỗ trợ dọn dẹp và sắp xếp nhà cửa.',
+        status: 'Ngừng hoạt động'
+      },
+      {
+        id: 8,
+        category_id: 4,
+        name: 'Hỗ trợ sinh hoạt hằng ngày',
+        category: 'Hỗ trợ sinh hoạt',
+        description: 'Hỗ trợ các hoạt động sinh hoạt thường ngày.',
+        status: 'Đang hoạt động'
       }
-    });
+    ];
+
+    // Tạo 3 gói mẫu cho mỗi dịch vụ
+    this.packages = this.services.flatMap(service => [
+      {
+        id: service.id * 100 + 1,
+        care_service_id: service.id,
+        name: 'Gói cơ bản',
+        description: 'Phù hợp với nhu cầu chăm sóc cơ bản.',
+        price_per_hour: 100000
+      },
+      {
+        id: service.id * 100 + 2,
+        care_service_id: service.id,
+        name: 'Gói tiêu chuẩn',
+        description: 'Dành cho nhu cầu chăm sóc thường xuyên.',
+        price_per_hour: 150000
+      },
+      {
+        id: service.id * 100 + 3,
+        care_service_id: service.id,
+        name: 'Gói cao cấp',
+        description: 'Dành cho nhu cầu chăm sóc chuyên sâu.',
+        price_per_hour: 200000
+      }
+    ]);
+
+    this.loading = false;
+    this.errorMessage = '';
   }
 
-  mapService(item: ApiCareService): CareService {
-    return {
-      id: item.id,
-      category_id: item.category_id,
+  // Hàm xử lý nút Thử lại trong HTML
+  loadServices(): void {
+    this.loadMockData();
+  }
+
+  get activeCount(): number {
+    return this.services.filter(
+      item => item.status === 'Đang hoạt động'
+    ).length;
+  }
+
+  get inactiveCount(): number {
+    return this.services.filter(
+      item => item.status === 'Ngừng hoạt động'
+    ).length;
+  }
+
+  get selectedPackages(): ServicePackage[] {
+    if (!this.selectedService) return [];
+
+    return this.packages.filter(
+      item => item.care_service_id === this.selectedService!.id
+    );
+  }
+
+  // Mở popup hiển thị các gói
+  openPackages(service: CareService): void {
+    this.selectedService = service;
+    this.showPackagesModal = true;
+    this.showPackageForm = false;
+    this.resetPackageForm();
+  }
+
+  closePackagesModal(): void {
+    this.showPackagesModal = false;
+    this.showPackageForm = false;
+    this.selectedService = null;
+    this.resetPackageForm();
+  }
+
+  // Mở form thêm gói
+  openAddPackageForm(): void {
+    this.isEditingPackage = false;
+    this.editingPackageId = null;
+    this.resetPackageForm();
+    this.showPackageForm = true;
+  }
+
+  // Mở form sửa gói
+  editPackage(item: ServicePackage): void {
+    this.isEditingPackage = true;
+    this.editingPackageId = item.id;
+
+    this.packageForm = {
       name: item.name,
-      category: item.category_name,
-      price: Number(item.price_per_hour),
-      description: item.description || '',
-      status: item.service_status === 'ACTIVE'
-        ? 'Đang hoạt động'
-        : 'Ngừng hoạt động'
+      description: item.description,
+      price_per_hour: item.price_per_hour
+    };
+
+    this.showPackageForm = true;
+  }
+
+  resetPackageForm(): void {
+    this.packageForm = {
+      name: '',
+      description: '',
+      price_per_hour: 0
     };
   }
 
-  openAddForm(): void {
-    this.isEditing = false;
-    this.editingId = null;
-    this.form = this.emptyForm();
-    this.showForm = true;
-  }
+  // Thêm hoặc cập nhật gói trên Frontend
+  savePackage(): void {
+    if (!this.selectedService) return;
 
-  editService(service: CareService): void {
-    this.isEditing = true;
-    this.editingId = service.id;
-
-    this.form = {
-      category_id: service.category_id,
-      name: service.name,
-      category: service.category,
-      price: service.price,
-      description: service.description,
-      status: service.status
-    };
-
-    this.showForm = true;
-  }
-
-  saveService(): void {
     if (
-      !this.form.name.trim() ||
-      !this.form.category_id ||
-      this.form.price <= 0
+      !this.packageForm.name.trim() ||
+      !Number.isFinite(Number(this.packageForm.price_per_hour)) ||
+      Number(this.packageForm.price_per_hour) <= 0
     ) {
-      alert('Vui lòng nhập đầy đủ thông tin dịch vụ!');
+      alert('Vui lòng nhập tên gói và giá tiền hợp lệ!');
       return;
     }
 
-    const selectedCategory = this.categories.find(
-      category => category.id === Number(this.form.category_id)
-    );
-
-    if (!selectedCategory) {
-      alert('Vui lòng chọn danh mục hợp lệ!');
-      return;
-    }
-
-    const serviceData: CareService = {
-      id: this.isEditing && this.editingId !== null
-        ? this.editingId
-        : Math.max(0, ...this.services.map(s => s.id)) + 1,
-
-      category_id: Number(this.form.category_id),
-      name: this.form.name.trim(),
-      category: selectedCategory.name,
-      price: Number(this.form.price),
-      description: this.form.description.trim(),
-
-      status: this.isEditing && this.editingId !== null
-        ? this.services.find(s => s.id === this.editingId)?.status
-          || 'Đang hoạt động'
-        : 'Đang hoạt động'
+    const data: ServicePackage = {
+      id: this.editingPackageId ??
+        Math.max(0, ...this.packages.map(item => item.id)) + 1,
+      care_service_id: this.selectedService.id,
+      name: this.packageForm.name.trim(),
+      description: this.packageForm.description.trim(),
+      price_per_hour: Number(this.packageForm.price_per_hour)
     };
 
-    if (this.isEditing && this.editingId !== null) {
-      this.services = this.services.map(service =>
-        service.id === this.editingId ? serviceData : service
+    if (this.isEditingPackage) {
+      this.packages = this.packages.map(item =>
+        item.id === data.id ? data : item
       );
-
-      alert('Cập nhật dịch vụ thành công!');
     } else {
-      this.services = [...this.services, serviceData];
-
-      alert('Thêm dịch vụ thành công!');
+      this.packages = [...this.packages, data];
     }
 
-    this.closeForm();
+    this.showPackageForm = false;
+    this.resetPackageForm();
   }
 
-  deleteService(id: number): void {
-    const confirmed = confirm(
-      'Bạn có chắc chắn muốn xóa dịch vụ này không?'
-    );
-
-    if (!confirmed) {
+  // Xóa gói trên Frontend
+  deletePackage(id: number): void {
+    if (!confirm('Bạn có chắc chắn muốn xóa gói này không?')) {
       return;
     }
+
+    this.packages = this.packages.filter(
+      item => item.id !== id
+    );
+  }
+
+  // Xóa dịch vụ trên Frontend
+  deleteService(id: number): void {
+    const service = this.services.find(item => item.id === id);
+
+    if (!service || this.deletingId !== null) return;
+
+    if (!confirm(`Bạn có chắc chắn muốn xóa dịch vụ "${service.name}" không?`)) {
+      return;
+    }
+
+    this.deletingId = id;
 
     this.services = this.services.filter(
-      service => service.id !== id
+      item => item.id !== id
     );
 
-    alert('Xóa dịch vụ thành công!');
-  }
+    // Xóa luôn các gói thuộc dịch vụ đó
+    this.packages = this.packages.filter(
+      item => item.care_service_id !== id
+    );
 
-  closeForm(): void {
-    this.showForm = false;
-    this.form = this.emptyForm();
+    if (this.selectedService?.id === id) {
+      this.closePackagesModal();
+    }
+
+    this.deletingId = null;
   }
 }

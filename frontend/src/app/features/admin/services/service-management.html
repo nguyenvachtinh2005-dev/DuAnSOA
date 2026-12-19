@@ -1,151 +1,246 @@
 
 <div class="service-page">
+
   <div class="page-header">
     <div>
       <h1>Quản lý dịch vụ</h1>
-      <p>Quản lý các dịch vụ chăm sóc của hệ thống</p>
+      <p>Quản lý danh sách dịch vụ chăm sóc của hệ thống</p>
     </div>
-
-    <button class="add-btn" (click)="openAddForm()">
-      + Thêm dịch vụ
-    </button>
   </div>
 
   <div class="service-summary">
     <div class="summary-card">
-      <span>Tổng dịch vụ</span>
-      <strong>{{ services.length }}</strong>
-    </div>
-
-    <div class="summary-card">
-      <span>Đang hoạt động</span>
-      <strong>
-        {{ services.filter(s => s.status === 'Đang hoạt động').length }}
-      </strong>
-    </div>
-
-    <div class="summary-card">
-      <span>Ngừng hoạt động</span>
-      <strong>
-        {{ services.filter(s => s.status === 'Ngừng hoạt động').length }}
-      </strong>
-    </div>
-  </div>
-
-  <!-- Trạng thái tải dữ liệu -->
-  <p *ngIf="loading">Đang tải danh sách dịch vụ...</p>
-
-  <!-- Thông báo lỗi -->
-  <p *ngIf="errorMessage" style="color: red">
-    {{ errorMessage }}
-  </p>
-
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th>STT</th>
-          <th>Tên dịch vụ</th>
-          <th>Danh mục</th>
-          <th>Giá dịch vụ</th>
-          <th>Trạng thái</th>
-          <th>Thao tác</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <tr *ngFor="let service of services; let i = index">
-          <td>{{ i + 1 }}</td>
-
-          <td>
-            <strong>{{ service.name }}</strong>
-            <small>{{ service.description }}</small>
-          </td>
-
-          <td>{{ service.category }}</td>
-
-          <td>{{ service.price | number:'1.0-0' }} đ</td>
-
-          <td>
-            <span
-              class="status"
-              [class.active]="service.status === 'Đang hoạt động'"
-              [class.inactive]="service.status === 'Ngừng hoạt động'"
-            >
-              {{ service.status }}
-            </span>
-          </td>
-
-          <td>
-            <div class="actions">
-              <button class="edit-btn" (click)="editService(service)">
-                Sửa
-              </button>
-
-              <button class="delete-btn" (click)="deleteService(service.id)">
-                Xóa
-              </button>
-            </div>
-          </td>
-        </tr>
-
-        <tr *ngIf="!loading && services.length === 0">
-          <td colspan="6" class="empty">
-            Chưa có dịch vụ nào.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Modal thêm / sửa dịch vụ -->
-  <div class="modal-overlay" *ngIf="showForm">
-    <div class="modal">
-      <h2>
-        {{ isEditing ? 'Cập nhật dịch vụ' : 'Thêm dịch vụ mới' }}
-      </h2>
-
-      <label>Tên dịch vụ</label>
-      <input
-        [(ngModel)]="form.name"
-        placeholder="Nhập tên dịch vụ"
-      >
-
-      <label>Danh mục</label>
-      <select [(ngModel)]="form.category_id">
-        <option [ngValue]="0">-- Chọn danh mục --</option>
-
-        <option
-          *ngFor="let category of categories"
-          [ngValue]="category.id"
-        >
-          {{ category.name }}
-        </option>
-      </select>
-
-      <label>Giá dịch vụ (VNĐ)</label>
-      <input
-        type="number"
-        [(ngModel)]="form.price"
-        min="1"
-        placeholder="Nhập giá dịch vụ"
-      >
-
-      <label>Mô tả</label>
-      <textarea
-        [(ngModel)]="form.description"
-        placeholder="Nhập mô tả dịch vụ"
-      ></textarea>
-
-      <div class="modal-actions">
-        <button class="cancel-btn" (click)="closeForm()">
-          Hủy
-        </button>
-
-        <button class="save-btn" (click)="saveService()">
-          Lưu
-        </button>
+      <div class="summary-icon total-icon">▤</div>
+      <div>
+        <span>Tổng dịch vụ</span>
+        <strong>{{ services.length }}</strong>
       </div>
     </div>
+
+    <div class="summary-card">
+      <div class="summary-icon active-icon">✓</div>
+      <div>
+        <span>Đang hoạt động</span>
+        <strong>{{ activeCount }}</strong>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon inactive-icon">Ⅱ</div>
+      <div>
+        <span>Ngừng hoạt động</span>
+        <strong>{{ inactiveCount }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="service-section">
+    <div class="section-header">
+      <div>
+        <h2>Danh sách dịch vụ</h2>
+        <p>Chọn hiển thị gói để quản lý các gói thuộc dịch vụ</p>
+      </div>
+      <span class="service-count">
+        {{ services.length }} dịch vụ
+      </span>
+    </div>
+
+    <div *ngIf="loading" class="loading-state">
+      <span class="spinner"></span>
+      Đang tải danh sách dịch vụ...
+    </div>
+
+    <div *ngIf="errorMessage && !loading" class="error-state">
+      {{ errorMessage }}
+      <button (click)="loadServices()">Thử lại</button>
+    </div>
+
+    <div class="table-container" *ngIf="!loading && !errorMessage">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Tên dịch vụ</th>
+            <th>Danh mục</th>
+            <th>Mô tả</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let service of services; let i = index">
+            <td>{{ i + 1 }}</td>
+
+            <td>
+              <strong class="service-name">{{ service.name }}</strong>
+            </td>
+
+            <td>
+              <span class="category-label">{{ service.category }}</span>
+            </td>
+
+            <td class="description-cell">
+              {{ service.description || 'Chưa có mô tả' }}
+            </td>
+
+            <td>
+              <span
+                class="status"
+                [class.active]="service.status === 'Đang hoạt động'"
+                [class.inactive]="service.status === 'Ngừng hoạt động'"
+              >
+                {{ service.status }}
+              </span>
+            </td>
+
+            <td>
+              <div class="actions">
+                <button
+                  class="package-btn"
+                  (click)="openPackages(service)"
+                >
+                  Hiển thị gói
+                </button>
+
+                <button
+                  class="delete-btn"
+                  [disabled]="deletingId === service.id"
+                  (click)="deleteService(service.id)"
+                >
+                  {{ deletingId === service.id ? 'Đang xóa...' : 'Xóa dịch vụ' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="services.length === 0">
+            <td colspan="6" class="empty">
+              Chưa có dịch vụ nào.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP QUẢN LÝ GÓI -->
+<div
+  class="modal-overlay"
+  *ngIf="showPackagesModal"
+  (click)="closePackagesModal()"
+>
+  <div class="modal package-modal" (click)="$event.stopPropagation()">
+
+    <ng-container *ngIf="selectedService">
+
+      <div class="package-header">
+        <div>
+          <span class="eyebrow">QUẢN LÝ GÓI DỊCH VỤ</span>
+          <h2>{{ selectedService.name }}</h2>
+          <p>{{ selectedService.category }}</p>
+        </div>
+
+        <button class="close-btn" (click)="closePackagesModal()">
+          ✕
+        </button>
+      </div>
+
+      <ng-container *ngIf="!showPackageForm; else packageFormTemplate">
+
+        <div class="package-toolbar">
+          <div>
+            <strong>Danh sách gói</strong>
+            <p>{{ selectedPackages.length }} gói dịch vụ</p>
+          </div>
+
+          <button class="add-package-btn" (click)="openAddPackageForm()">
+            + Thêm gói
+          </button>
+        </div>
+
+        <div class="package-table-container">
+          <table class="package-table">
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Tên gói</th>
+                <th>Mô tả</th>
+                <th>Giá / giờ</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let item of selectedPackages; let i = index">
+                <td>{{ i + 1 }}</td>
+                <td><strong>{{ item.name }}</strong></td>
+                <td>{{ item.description || 'Chưa có mô tả' }}</td>
+                <td class="price">
+                  {{ item.price_per_hour | number:'1.0-0' }} đ
+                </td>
+                <td>
+                  <div class="actions">
+                    <button class="edit-btn" (click)="editPackage(item)">
+                      Sửa
+                    </button>
+                    <button class="delete-btn" (click)="deletePackage(item.id)">
+                      Xóa
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr *ngIf="selectedPackages.length === 0">
+                <td colspan="5" class="empty">
+                  <div class="empty-package-icon">▤</div>
+                  <strong>Chưa có gói dịch vụ</strong>
+                  <p>Thêm gói đầu tiên cho dịch vụ này.</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </ng-container>
+
+      <ng-template #packageFormTemplate>
+        <div class="package-form">
+          <h3>{{ isEditingPackage ? 'Chỉnh sửa gói' : 'Thêm gói dịch vụ mới' }}</h3>
+
+          <label>Tên gói dịch vụ <span>*</span></label>
+          <input
+            type="text"
+            [(ngModel)]="packageForm.name"
+            placeholder="Nhập tên gói dịch vụ"
+          />
+
+          <label>Mô tả gói</label>
+          <textarea
+            [(ngModel)]="packageForm.description"
+            placeholder="Nhập mô tả gói dịch vụ"
+          ></textarea>
+
+          <label>Giá tiền / giờ (VNĐ) <span>*</span></label>
+          <input
+            type="number"
+            min="1"
+            [(ngModel)]="packageForm.price_per_hour"
+            placeholder="Nhập giá tiền"
+          />
+
+          <div class="modal-actions">
+            <button class="cancel-btn" (click)="showPackageForm = false">
+              Quay lại
+            </button>
+            <button class="save-btn" (click)="savePackage()">
+              {{ isEditingPackage ? 'Lưu thay đổi' : 'Thêm gói' }}
+            </button>
+          </div>
+        </div>
+      </ng-template>
+
+    </ng-container>
   </div>
 </div>
