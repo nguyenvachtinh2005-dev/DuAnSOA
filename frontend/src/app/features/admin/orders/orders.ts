@@ -2,28 +2,17 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
+import {
+  OrdersService,
+  CareOrder
+} from './orders.service';
+
 type OrderStatus =
   | 'Chờ xác nhận'
   | 'Đã xác nhận'
   | 'Đang thực hiện'
   | 'Hoàn thành'
   | 'Đã hủy';
-
-interface CareOrder {
-  id: string;
-  customerName: string;
-  phone: string;
-  serviceName: string;
-  caregiverName: string;
-  bookingDate: string;
-  startDate: string;
-  startTime: string;
-  duration: number;
-  address: string;
-  totalAmount: number;
-  status: OrderStatus;
-  note: string;
-}
 
 @Component({
   selector: 'app-orders',
@@ -39,6 +28,14 @@ export class Orders implements OnInit {
   selectedStatus = 'Tất cả';
   selectedOrder: CareOrder | null = null;
 
+  // Trạng thái đang chọn, chưa gửi API
+  pendingStatus = '';
+
+  loading = false;
+  isUpdating = false;
+  errorMessage = '';
+  successMessage = '';
+
   statusOptions = [
     'Tất cả',
     'Chờ xác nhận',
@@ -48,103 +45,32 @@ export class Orders implements OnInit {
     'Đã hủy',
   ];
 
+  constructor(private ordersService: OrdersService) {}
+
   ngOnInit(): void {
-    this.loadMockOrders();
+    this.loadOrders();
   }
 
-  loadMockOrders(): void {
-    this.orders = [
-      {
-        id: 'DH001',
-        customerName: 'Nguyễn Thị Lan',
-        phone: '0901234567',
-        serviceName: 'Chăm sóc người cao tuổi',
-        caregiverName: 'Trần Thị Hoa',
-        bookingDate: '2026-12-18',
-        startDate: '2026-12-20',
-        startTime: '08:00',
-        duration: 4,
-        address: 'Quận 1, TP. Hồ Chí Minh',
-        totalAmount: 600000,
-        status: 'Chờ xác nhận',
-        note: 'Người cao tuổi cần hỗ trợ đi lại.',
+  loadOrders(): void {
+    this.loading = true;
+    this.errorMessage = '';
+
+    this.ordersService.getBookings().subscribe({
+      next: (data) => {
+        this.orders = data;
+        this.loading = false;
+
+        console.log('[ORDERS] Loaded bookings:', data);
       },
-      {
-        id: 'DH002',
-        customerName: 'Trần Văn Minh',
-        phone: '0912345678',
-        serviceName: 'Chăm sóc người bệnh tại nhà',
-        caregiverName: 'Lê Thị Mai',
-        bookingDate: '2026-12-17',
-        startDate: '2026-12-20',
-        startTime: '09:00',
-        duration: 6,
-        address: 'Quận Bình Thạnh, TP. Hồ Chí Minh',
-        totalAmount: 900000,
-        status: 'Đã xác nhận',
-        note: 'Cần theo dõi sức khỏe định kỳ.',
-      },
-      {
-        id: 'DH003',
-        customerName: 'Phạm Thị Hương',
-        phone: '0923456789',
-        serviceName: 'Chăm sóc mẹ sau sinh',
-        caregiverName: 'Nguyễn Thị Hạnh',
-        bookingDate: '2026-12-16',
-        startDate: '2026-12-19',
-        startTime: '07:30',
-        duration: 3,
-        address: 'TP. Thủ Đức, TP. Hồ Chí Minh',
-        totalAmount: 450000,
-        status: 'Đang thực hiện',
-        note: 'Hỗ trợ chăm sóc mẹ và bé.',
-      },
-      {
-        id: 'DH004',
-        customerName: 'Lê Văn Thành',
-        phone: '0934567890',
-        serviceName: 'Hỗ trợ phục hồi sau bệnh',
-        caregiverName: 'Phạm Văn Nam',
-        bookingDate: '2026-12-15',
-        startDate: '2026-12-18',
-        startTime: '14:00',
-        duration: 2,
-        address: 'Quận 3, TP. Hồ Chí Minh',
-        totalAmount: 300000,
-        status: 'Hoàn thành',
-        note: 'Hỗ trợ vận động nhẹ.',
-      },
-      {
-        id: 'DH005',
-        customerName: 'Hoàng Thị Mai',
-        phone: '0945678901',
-        serviceName: 'Chăm sóc trẻ sơ sinh',
-        caregiverName: 'Võ Thị Ngọc',
-        bookingDate: '2026-12-14',
-        startDate: '2026-12-19',
-        startTime: '10:00',
-        duration: 5,
-        address: 'Quận 7, TP. Hồ Chí Minh',
-        totalAmount: 750000,
-        status: 'Đã hủy',
-        note: 'Khách hàng đã yêu cầu hủy đơn.',
-      },
-      {
-        id: 'DH006',
-        customerName: 'Đặng Văn Hùng',
-        phone: '0956789012',
-        serviceName: 'Hỗ trợ việc nhà',
-        caregiverName: 'Nguyễn Văn Bình',
-        bookingDate: '2026-12-18',
-        startDate: '2026-12-21',
-        startTime: '08:30',
-        duration: 4,
-        address: 'Quận 5, TP. Hồ Chí Minh',
-        totalAmount: 500000,
-        status: 'Chờ xác nhận',
-        note: 'Hỗ trợ dọn dẹp và sinh hoạt.',
-      },
-    ];
+      error: (error) => {
+        this.loading = false;
+        this.errorMessage =
+          error.error?.message ||
+          'Không thể tải danh sách đơn hàng.';
+
+        console.error('[ORDERS] Load error:', error);
+      }
+    });
   }
 
   get filteredOrders(): CareOrder[] {
@@ -170,7 +96,9 @@ export class Orders implements OnInit {
   }
 
   countByStatus(status: OrderStatus): number {
-    return this.orders.filter(order => order.status === status).length;
+    return this.orders.filter(
+      order => order.status === status
+    ).length;
   }
 
   formatCurrency(amount: number): string {
@@ -179,32 +107,86 @@ export class Orders implements OnInit {
 
   openDetail(order: CareOrder): void {
     this.selectedOrder = order;
+    this.pendingStatus = order.status;
+    this.errorMessage = '';
+    this.successMessage = '';
   }
 
   closeDetail(): void {
-    this.selectedOrder = null;
-  }
-
-  updateStatus(order: CareOrder, status: string): void {
-    if (!this.statusOptions.includes(status) || status === 'Tất cả') {
+    if (this.isUpdating) {
       return;
     }
 
-    order.status = status as OrderStatus;
+    this.selectedOrder = null;
+    this.pendingStatus = '';
+    this.errorMessage = '';
+    this.successMessage = '';
   }
 
-  getStatusClass(status: OrderStatus): string {
+  updateStatus(): void {
+    if (!this.selectedOrder || this.isUpdating) {
+      return;
+    }
+
+    const order = this.selectedOrder;
+    const newStatus = this.pendingStatus;
+
+    if (
+      !this.statusOptions.includes(newStatus) ||
+      newStatus === 'Tất cả' ||
+      newStatus === order.status
+    ) {
+      return;
+    }
+
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.isUpdating = true;
+
+    this.ordersService.updateBookingStatus(
+      order.bookingId,
+      newStatus
+    ).subscribe({
+      next: (response) => {
+        order.status = newStatus;
+
+        this.pendingStatus = newStatus;
+        this.isUpdating = false;
+        this.successMessage = 'Cập nhật trạng thái thành công.';
+
+        console.log('[ORDERS] Status updated:', response);
+      },
+      error: (error) => {
+        this.isUpdating = false;
+
+        this.errorMessage =
+          error.error?.message ||
+          error.error?.error ||
+          'Không thể cập nhật trạng thái đơn hàng.';
+
+        console.error('[ORDERS] Update status error:', error);
+        console.error('[ORDERS] API error response:', error.error);
+      }
+    });
+  }
+
+  getStatusClass(status: string): string {
     switch (status) {
       case 'Chờ xác nhận':
         return 'pending';
+
       case 'Đã xác nhận':
         return 'confirmed';
+
       case 'Đang thực hiện':
         return 'processing';
+
       case 'Hoàn thành':
         return 'completed';
+
       case 'Đã hủy':
         return 'cancelled';
+
       default:
         return '';
     }

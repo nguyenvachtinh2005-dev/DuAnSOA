@@ -1,3 +1,4 @@
+
 <section class="orders-page">
   <div class="page-header">
     <div>
@@ -21,6 +22,14 @@
       <div>
         <p>Chờ xác nhận</p>
         <h2>{{ countByStatus('Chờ xác nhận') }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon confirmed">✓</div>
+      <div>
+        <p>Đã xác nhận</p>
+        <h2>{{ countByStatus('Đã xác nhận') }}</h2>
       </div>
     </div>
 
@@ -58,6 +67,11 @@
       </div>
     </div>
 
+    <!-- Thông báo -->
+    <div *ngIf="errorMessage" class="error-message">
+      {{ errorMessage }}
+    </div>
+
     <!-- Tìm kiếm và lọc -->
     <div class="filter-bar">
       <div class="search-box">
@@ -70,7 +84,10 @@
       </div>
 
       <select [(ngModel)]="selectedStatus">
-        <option *ngFor="let status of statusOptions" [value]="status">
+        <option
+          *ngFor="let status of statusOptions"
+          [value]="status"
+        >
           {{ status }}
         </option>
       </select>
@@ -94,7 +111,9 @@
 
         <tbody>
           <tr *ngFor="let order of filteredOrders">
-            <td class="order-code">{{ order.id }}</td>
+            <td class="order-code">
+              {{ order.id }}
+            </td>
 
             <td>
               <div class="customer-info">
@@ -107,14 +126,19 @@
 
             <td>{{ order.caregiverName }}</td>
 
-            <td>{{ order.bookingDate | date:'dd/MM/yyyy' }}</td>
+            <td>
+              {{ order.bookingDate | date:'dd/MM/yyyy' }}
+            </td>
 
             <td class="amount">
               {{ formatCurrency(order.totalAmount) }}
             </td>
 
             <td>
-              <span class="status-badge" [ngClass]="getStatusClass(order.status)">
+              <span
+                class="status-badge"
+                [ngClass]="getStatusClass(order.status)"
+              >
                 {{ order.status }}
               </span>
             </td>
@@ -145,20 +169,35 @@
   </div>
 
   <!-- Popup chi tiết đơn -->
-  <div class="modal-overlay" *ngIf="selectedOrder" (click)="closeDetail()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
+  <div
+    class="modal-overlay"
+    *ngIf="selectedOrder"
+    (click)="closeDetail()"
+  >
+    <div
+      class="modal-content"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Tiêu đề popup -->
       <div class="modal-header">
         <div>
           <h2>Chi tiết đơn hàng</h2>
           <p>Mã đơn: {{ selectedOrder.id }}</p>
         </div>
 
-        <button class="close-btn" type="button" (click)="closeDetail()">
+        <button
+          class="close-btn"
+          type="button"
+          [disabled]="isUpdating"
+          (click)="closeDetail()"
+        >
           ×
         </button>
       </div>
 
       <div class="detail-content">
+
+        <!-- Thông tin khách hàng -->
         <div class="detail-section">
           <h3>Thông tin khách hàng</h3>
 
@@ -180,11 +219,14 @@
 
             <div>
               <label>Ngày đặt</label>
-              <strong>{{ selectedOrder.bookingDate | date:'dd/MM/yyyy' }}</strong>
+              <strong>
+                {{ selectedOrder.bookingDate | date:'dd/MM/yyyy' }}
+              </strong>
             </div>
           </div>
         </div>
 
+        <!-- Thông tin dịch vụ -->
         <div class="detail-section">
           <h3>Thông tin dịch vụ</h3>
 
@@ -201,7 +243,9 @@
 
             <div>
               <label>Ngày thực hiện</label>
-              <strong>{{ selectedOrder.startDate | date:'dd/MM/yyyy' }}</strong>
+              <strong>
+                {{ selectedOrder.startDate | date:'dd/MM/yyyy' }}
+              </strong>
             </div>
 
             <div>
@@ -223,18 +267,23 @@
           </div>
         </div>
 
+        <!-- Ghi chú -->
         <div class="detail-section">
           <h3>Ghi chú</h3>
-          <p class="note-text">{{ selectedOrder.note || 'Không có ghi chú.' }}</p>
+
+          <p class="note-text">
+            {{ selectedOrder.note || 'Không có ghi chú.' }}
+          </p>
         </div>
 
+        <!-- Cập nhật trạng thái -->
         <div class="detail-section">
           <h3>Cập nhật trạng thái đơn</h3>
 
           <select
             class="status-select"
-            [ngModel]="selectedOrder.status"
-            (ngModelChange)="updateStatus(selectedOrder!, $event)"
+            [(ngModel)]="pendingStatus"
+            [disabled]="isUpdating"
           >
             <option
               *ngFor="let status of statusOptions"
@@ -244,11 +293,50 @@
               {{ status }}
             </option>
           </select>
+
+          <button
+            type="button"
+            class="detail-btn"
+            [disabled]="
+              isUpdating ||
+              pendingStatus === selectedOrder.status ||
+              pendingStatus === 'Tất cả'
+            "
+            (click)="updateStatus()"
+          >
+            {{
+              isUpdating
+                ? 'Đang cập nhật...'
+                : 'Cập nhật trạng thái'
+            }}
+          </button>
+
+          <!-- Thông báo thành công -->
+          <p
+            *ngIf="successMessage"
+            class="success-message"
+          >
+            {{ successMessage }}
+          </p>
+
+          <!-- Thông báo lỗi -->
+          <p
+            *ngIf="errorMessage"
+            class="error-message"
+          >
+            {{ errorMessage }}
+          </p>
         </div>
       </div>
 
+      <!-- Footer popup -->
       <div class="modal-footer">
-        <button type="button" class="cancel-btn" (click)="closeDetail()">
+        <button
+          type="button"
+          class="cancel-btn"
+          [disabled]="isUpdating"
+          (click)="closeDetail()"
+        >
           Đóng
         </button>
       </div>

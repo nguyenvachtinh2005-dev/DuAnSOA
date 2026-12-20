@@ -1,3 +1,4 @@
+
 :host {
   display: block;
   min-height: 100%;
@@ -31,9 +32,10 @@
   }
 }
 
+/* Thống kê */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -81,6 +83,11 @@
     background: #fffbeb;
   }
 
+  &.confirmed {
+    color: #1d4ed8;
+    background: #dbeafe;
+  }
+
   &.processing {
     color: #7c3aed;
     background: #f5f3ff;
@@ -97,6 +104,7 @@
   }
 }
 
+/* Danh sách đơn */
 .orders-card {
   overflow: hidden;
   background: #fff;
@@ -198,8 +206,7 @@
       border-bottom: 1px solid #e5e7eb;
     }
 
-    th:first-child,
-    td:first-child {
+    th:first-child {
       padding-left: 22px;
     }
   }
@@ -253,6 +260,7 @@
   font-weight: 700;
 }
 
+/* Trạng thái */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -316,6 +324,7 @@
   font-size: 12px;
 }
 
+/* Popup chi tiết */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -463,7 +472,8 @@
   }
 }
 
-@media (max-width: 1100px) {
+/* Responsive */
+@media (max-width: 1200px) {
   .summary-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
