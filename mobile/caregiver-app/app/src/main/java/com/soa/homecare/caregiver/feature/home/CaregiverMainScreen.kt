@@ -57,9 +57,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.soa.homecare.caregiver.data.repository.CaregiverProfileRepository
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+data class CaregiverEarnings(val todayVnd: Long, val thisWeekVnd: Long)
 
 private val dashboardDateFormat = DateTimeFormatter.ofPattern(
     "EEEE, d 'tháng' M, yyyy",
@@ -70,6 +73,7 @@ private val dashboardDateFormat = DateTimeFormatter.ofPattern(
 fun CaregiverMainScreen(
     profileRepository: CaregiverProfileRepository? = null,
     onOpenProfile: () -> Unit = {},
+    earnings: CaregiverEarnings? = null,
     onLogout: () -> Unit = {}
 ) {
     var currentTab by rememberSaveable { mutableStateOf(CaregiverTab.HOME) }
@@ -109,10 +113,33 @@ fun CaregiverMainScreen(
                 description = "Chưa có dữ liệu từ hệ thống."
             )
 
-            CaregiverTab.EARNINGS -> EmptyStateView(
-                title = "Thu nhập theo ngày, tuần và tháng",
-                description = "Chưa có dữ liệu từ hệ thống."
-            )
+            CaregiverTab.EARNINGS -> Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val format = remember { NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")) }
+                for ((period, amount) in listOf("Hôm nay" to earnings?.todayVnd, "Tuần này" to earnings?.thisWeekVnd)) {
+                    Card(Modifier.fillMaxWidth()) {
+                        if (amount == null) {
+                            EmptyStateView(title = period, description = "Chưa có dữ liệu thu nhập từ hệ thống.")
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(period, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "${format.format(amount)} ₫",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CaregiverPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             CaregiverTab.ACCOUNT -> Column(
                 modifier = Modifier
