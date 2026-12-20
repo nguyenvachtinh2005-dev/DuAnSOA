@@ -1,130 +1,128 @@
 
-:host {
-  display: block;
-  min-height: 100%;
-  background: #f5f7fb;
-}
-
 .service-page {
-  padding: 28px;
-  color: #243247;
+  padding: 24px;
+  color: #1e293b;
 }
 
-.page-header {
-  margin-bottom: 25px;
-
-  h1 {
-    margin: 0 0 8px;
-    font-size: 26px;
-    font-weight: 700;
-  }
-
-  p {
-    margin: 0;
-    color: #7b8798;
-    font-size: 14px;
-  }
-}
-
-// Thống kê
-.service-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 25px;
-}
-
-.summary-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: #fff;
-  padding: 22px;
-  border-radius: 12px;
-  border: 1px solid #e8edf3;
-  transition: box-shadow 0.2s;
-
-  &:hover {
-    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05);
-  }
-
-  span {
-    display: block;
-    color: #788598;
-    font-size: 13px;
-    margin-bottom: 9px;
-  }
-
-  strong {
-    font-size: 27px;
-    color: #243247;
-  }
-}
-
-.summary-icon {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  font-size: 22px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.total-icon {
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.active-icon {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.inactive-icon {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-// Danh sách dịch vụ
-.service-section {
-  background: #fff;
-  border: 1px solid #e8edf3;
-  border-radius: 13px;
-  overflow: hidden;
-}
-
+.page-header,
 .section-header {
-  padding: 22px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-
-  h2 {
-    margin: 0 0 7px;
-    font-size: 18px;
-  }
-
-  p {
-    margin: 0;
-    color: #8994a5;
-    font-size: 13px;
-  }
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
 }
 
-.service-count {
-  background: #eff6ff;
-  color: #2563eb;
-  border-radius: 20px;
-  padding: 7px 13px;
-  font-size: 12px;
+.page-header h1 {
+  margin: 0 0 8px;
+  font-size: 25px;
+}
+
+.page-header p,
+.section-header p {
+  color: #64748b;
+  margin: 0;
+}
+
+.primary-btn,
+.detail-btn,
+.secondary-btn,
+.warning-btn,
+.danger-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 10px 15px;
   font-weight: 600;
-  white-space: nowrap;
+  cursor: pointer;
+  transition: 0.2s;
 }
 
-.table-container,
-.package-table-container {
+.primary-btn {
+  background: #2563eb;
+  color: white;
+}
+
+.primary-btn:hover {
+  background: #1d4ed8;
+}
+
+.primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-card span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.summary-card strong {
+  font-size: 26px;
+}
+
+.green {
+  color: #16a34a;
+}
+
+.red {
+  color: #dc2626;
+}
+
+.content-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.section-header h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
+
+.filter-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.filter-row input,
+.filter-row select {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.filter-row input {
+  flex: 1;
+}
+
+.filter-row select {
+  min-width: 200px;
+  background: white;
+}
+
+.table-wrapper {
   width: 100%;
   overflow-x: auto;
 }
@@ -132,397 +130,282 @@
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 750px;
-
-  th,
-  td {
-    padding: 16px;
-    text-align: left;
-    border-top: 1px solid #edf0f5;
-    font-size: 13px;
-  }
-
-  th {
-    background: #f8fafc;
-    color: #64748b;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  tbody tr {
-    transition: background 0.15s;
-
-    &:hover {
-      background: #fafcff;
-    }
-  }
+  font-size: 14px;
 }
 
-.service-name {
-  color: #243247;
-  font-weight: 600;
+th,
+td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: middle;
 }
 
-.category-label {
-  display: inline-block;
-  background: #f1f5f9;
+th {
+  background: #f8fafc;
   color: #475569;
-  padding: 6px 10px;
-  border-radius: 6px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.description-cell {
+.description {
+  max-width: 230px;
   color: #64748b;
-  max-width: 250px;
-  line-height: 1.5;
 }
 
 .status {
   display: inline-block;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 20px;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
-
-  &.active {
-    background: #dcfce7;
-    color: #15803d;
-  }
-
-  &.inactive {
-    background: #fee2e2;
-    color: #b91c1c;
-  }
 }
 
-// Nút thao tác
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  button {
-    border: none;
-    border-radius: 6px;
-    padding: 8px 11px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: background 0.2s, transform 0.2s;
-
-    &:hover:not(:disabled) {
-      transform: translateY(-1px);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-  }
+.status.active {
+  background: #dcfce7;
+  color: #15803d;
 }
 
-.package-btn,
-.edit-btn {
+.status.inactive {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.detail-btn {
   background: #eff6ff;
   color: #2563eb;
-
-  &:hover {
-    background: #dbeafe;
-  }
 }
 
-.delete-btn {
-  background: #fef2f2;
-  color: #dc2626;
-
-  &:hover {
-    background: #fee2e2;
-  }
+.detail-btn:hover {
+  background: #dbeafe;
 }
 
-.empty {
-  text-align: center !important;
-  color: #94a3b8;
-  padding: 35px !important;
-}
-
-// Trạng thái tải dữ liệu
-.loading-state,
-.error-state {
-  padding: 35px;
+.empty-state {
   text-align: center;
+  padding: 25px;
   color: #64748b;
 }
 
-.error-state {
-  color: #dc2626;
-
-  button {
-    display: block;
-    margin: 12px auto 0;
-    padding: 9px 16px;
-    border: none;
-    border-radius: 7px;
-    background: #eff6ff;
-    color: #2563eb;
-    cursor: pointer;
-  }
+.success-message,
+.error-message {
+  padding: 12px 15px;
+  margin-bottom: 16px;
+  border-radius: 7px;
 }
 
-.spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid #dbeafe;
-  border-top-color: #2563eb;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-  vertical-align: middle;
-  margin-right: 8px;
+.success-message {
+  background: #dcfce7;
+  color: #166534;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.error-message {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
-// Popup quản lý gói
+/* MODAL */
+
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  display: flex;
-  justify-content: center;
-  align-items: center;
   z-index: 1000;
-  padding: 18px;
-  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow-y: auto;
 }
 
 .modal {
   width: 100%;
-  max-width: 480px;
+  max-width: 650px;
   max-height: 90vh;
   overflow-y: auto;
-  background: #fff;
-  border-radius: 15px;
   padding: 25px;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
-  animation: modalAppear 0.2s ease-out;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
 }
 
-@keyframes modalAppear {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.package-modal {
-  max-width: 900px;
-}
-
-.package-header {
+.modal-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 15px;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
+}
 
-  h2 {
-    margin: 9px 0 7px;
-    font-size: 22px;
-    color: #243247;
-  }
-
-  p {
-    color: #64748b;
-    margin: 0;
-    font-size: 13px;
-  }
+.modal-header h2 {
+  margin: 7px 0 0;
+  font-size: 21px;
 }
 
 .eyebrow {
-  font-size: 10px;
-  letter-spacing: 1px;
-  font-weight: 700;
   color: #2563eb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
 }
 
 .close-btn {
   border: none;
   background: #f1f5f9;
   color: #475569;
-  border-radius: 8px;
-  padding: 9px 12px;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
   cursor: pointer;
-  transition: background 0.2s;
-
-  &:hover {
-    background: #e2e8f0;
-  }
+  font-size: 16px;
 }
 
-// Thanh công cụ trong popup
-.package-toolbar {
+.close-btn:hover {
+  background: #e2e8f0;
+}
+
+/* DETAIL */
+
+.detail-status {
+  margin-bottom: 20px;
+}
+
+.detail-list {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 17px;
-
-  strong {
-    font-size: 15px;
-  }
-
-  p {
-    color: #8994a5;
-    font-size: 12px;
-    margin: 5px 0 0;
-  }
-}
-
-.add-package-btn,
-.save-btn {
-  background: #2563eb;
-  color: #fff;
-  border: none;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 10px 16px;
-  cursor: pointer;
+  overflow: hidden;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.detail-item:last-child {
+  border-bottom: none;
+}
+
+.detail-item span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.detail-item strong {
+  color: #1e293b;
+  line-height: 1.5;
+}
+
+/* FORM */
+
+.form-group {
+  margin-bottom: 17px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 14px;
   font-weight: 600;
-  transition: background 0.2s;
-
-  &:hover {
-    background: #1d4ed8;
-  }
 }
 
-.package-table {
-  min-width: 650px;
+.form-group label span {
+  color: #dc2626;
 }
 
-.price {
-  color: #2563eb;
-  font-weight: 700;
-  white-space: nowrap;
+.form-group input,
+.form-group select,
+.form-group textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
 }
 
-.empty-package-icon {
-  font-size: 28px;
-  margin-bottom: 10px;
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.empty p {
-  margin-bottom: 0;
+.form-group textarea {
+  min-height: 100px;
+  resize: vertical;
 }
 
-// Form thêm và sửa gói
-.package-form {
-  h3 {
-    margin: 0 0 24px;
-    font-size: 19px;
-    color: #243247;
-  }
-
-  label {
-    display: block;
-    margin: 16px 0 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #475569;
-
-    span {
-      color: #dc2626;
-    }
-  }
-
-  input,
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 12px;
-    border: 1px solid #dbe2ea;
-    border-radius: 8px;
-    font: inherit;
-    font-size: 13px;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
-
-    &:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
-    }
-  }
-
-  textarea {
-    min-height: 90px;
-    resize: vertical;
-  }
-}
+/* MODAL BUTTONS */
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 25px;
-
-  button {
-    padding: 10px 17px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font-weight: 600;
-  }
 }
 
-.cancel-btn {
-  background: #f1f5f9;
-  color: #475569;
-
-  &:hover {
-    background: #e2e8f0;
-  }
+.secondary-btn {
+  background: #e2e8f0;
+  color: #334155;
 }
 
-// Responsive
-@media (max-width: 700px) {
+.secondary-btn:hover {
+  background: #cbd5e1;
+}
+
+.warning-btn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.warning-btn:hover {
+  background: #fde68a;
+}
+
+.danger-btn {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.danger-btn:hover {
+  background: #fecaca;
+}
+
+@media (max-width: 768px) {
   .service-page {
-    padding: 16px;
+    padding: 14px;
   }
 
-  .service-summary {
+  .summary-grid {
     grid-template-columns: 1fr;
   }
 
-  .section-header {
-    align-items: flex-start;
-    gap: 12px;
+  .filter-row {
     flex-direction: column;
   }
 
-  .package-header {
-    gap: 12px;
+  .filter-row select {
+    width: 100%;
   }
 
-  .package-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .package-modal {
+  .modal {
     padding: 18px;
   }
 
-  .modal-overlay {
-    padding: 10px;
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .modal-actions button {
+    width: 100%;
   }
 }

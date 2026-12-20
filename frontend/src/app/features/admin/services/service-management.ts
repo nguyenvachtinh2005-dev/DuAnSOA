@@ -1,25 +1,13 @@
+
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-type ServiceStatus = 'Đang hoạt động' | 'Ngừng hoạt động';
-
-interface CareService {
-  id: number;
-  category_id: number;
-  name: string;
-  category: string;
-  description: string;
-  status: ServiceStatus;
-}
-
-interface ServicePackage {
-  id: number;
-  care_service_id: number;
-  name: string;
-  description: string;
-  price_per_hour: number;
-}
+import {
+  ServiceManagementService,
+  CareService,
+  CareCategory
+} from './service-management.service';
 
 @Component({
   selector: 'app-service-management',
@@ -31,269 +19,390 @@ interface ServicePackage {
 export class ServiceManagement implements OnInit {
 
   services: CareService[] = [];
-  packages: ServicePackage[] = [];
+  categories: CareCategory[] = [];
 
   loading = false;
-  deletingId: number | null = null;
-  errorMessage = '';
+  saving = false;
 
-  showPackagesModal = false;
-  showPackageForm = false;
+  errorMessage = '';
+  successMessage = '';
+
+  searchText = '';
+  selectedCategoryId: number | null = null;
+
+  showModal = false;
+  showDetail = false;
+  isEditing = false;
+
   selectedService: CareService | null = null;
 
-  isEditingPackage = false;
-  editingPackageId: number | null = null;
-
-  packageForm = {
+  form = {
+    category_id: null as number | null,
     name: '',
     description: '',
     price_per_hour: 0
   };
 
+  constructor(
+    private serviceApi: ServiceManagementService
+  ) {}
+
   ngOnInit(): void {
-    this.loadMockData();
+    this.loadData();
   }
 
-  // Dữ liệu dịch vụ mẫu
-  loadMockData(): void {
-    this.loading = true;
+  // =========================
+  // LOAD DATA
+  // =========================
 
-    this.services = [
-      {
-        id: 1,
-        category_id: 1,
-        name: 'Chăm sóc người cao tuổi cơ bản',
-        category: 'Chăm sóc người cao tuổi',
-        description: 'Hỗ trợ sinh hoạt và chăm sóc sức khỏe hằng ngày.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 2,
-        category_id: 1,
-        name: 'Chăm sóc người cao tuổi chuyên sâu',
-        category: 'Chăm sóc người cao tuổi',
-        description: 'Chăm sóc và theo dõi sức khỏe chuyên sâu.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 3,
-        category_id: 2,
-        name: 'Chăm sóc người bệnh tại nhà',
-        category: 'Chăm sóc người bệnh',
-        description: 'Hỗ trợ người bệnh trong quá trình hồi phục.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 4,
-        category_id: 2,
-        name: 'Hỗ trợ phục hồi sau bệnh',
-        category: 'Chăm sóc người bệnh',
-        description: 'Hỗ trợ sinh hoạt và phục hồi thể trạng.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 5,
-        category_id: 3,
-        name: 'Chăm sóc mẹ sau sinh',
-        category: 'Chăm sóc mẹ và bé',
-        description: 'Hỗ trợ chăm sóc mẹ trong giai đoạn sau sinh.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 6,
-        category_id: 3,
-        name: 'Chăm sóc trẻ sơ sinh',
-        category: 'Chăm sóc mẹ và bé',
-        description: 'Hỗ trợ chăm sóc trẻ sơ sinh tại nhà.',
-        status: 'Đang hoạt động'
-      },
-      {
-        id: 7,
-        category_id: 4,
-        name: 'Hỗ trợ việc nhà',
-        category: 'Hỗ trợ sinh hoạt',
-        description: 'Hỗ trợ dọn dẹp và sắp xếp nhà cửa.',
-        status: 'Ngừng hoạt động'
-      },
-      {
-        id: 8,
-        category_id: 4,
-        name: 'Hỗ trợ sinh hoạt hằng ngày',
-        category: 'Hỗ trợ sinh hoạt',
-        description: 'Hỗ trợ các hoạt động sinh hoạt thường ngày.',
-        status: 'Đang hoạt động'
-      }
-    ];
-
-    // Tạo 3 gói mẫu cho mỗi dịch vụ
-    this.packages = this.services.flatMap(service => [
-      {
-        id: service.id * 100 + 1,
-        care_service_id: service.id,
-        name: 'Gói cơ bản',
-        description: 'Phù hợp với nhu cầu chăm sóc cơ bản.',
-        price_per_hour: 100000
-      },
-      {
-        id: service.id * 100 + 2,
-        care_service_id: service.id,
-        name: 'Gói tiêu chuẩn',
-        description: 'Dành cho nhu cầu chăm sóc thường xuyên.',
-        price_per_hour: 150000
-      },
-      {
-        id: service.id * 100 + 3,
-        care_service_id: service.id,
-        name: 'Gói cao cấp',
-        description: 'Dành cho nhu cầu chăm sóc chuyên sâu.',
-        price_per_hour: 200000
-      }
-    ]);
-
-    this.loading = false;
-    this.errorMessage = '';
+  loadData(): void {
+    this.loadCategories();
+    this.loadServices();
   }
 
-  // Hàm xử lý nút Thử lại trong HTML
+  loadCategories(): void {
+    this.serviceApi.getCategories().subscribe({
+      next: response => {
+        this.categories = response.success
+          ? response.data || []
+          : [];
+
+        console.log('[CATEGORIES]', this.categories);
+      },
+      error: error => {
+        console.error('[LOAD CATEGORIES ERROR]', error);
+      }
+    });
+  }
+
   loadServices(): void {
-    this.loadMockData();
+    this.loading = true;
+    this.errorMessage = '';
+
+    this.serviceApi.getServices().subscribe({
+      next: response => {
+        if (response.success) {
+          this.services = (response.data || []).map(service => ({
+            ...service,
+            id: Number(service.id),
+            category_id: Number(service.category_id),
+            price_per_hour: Number(service.price_per_hour)
+          }));
+        } else {
+          this.errorMessage =
+            response.message || 'Không thể tải danh sách dịch vụ.';
+        }
+
+        console.log('[SERVICES]', this.services);
+
+        this.loading = false;
+      },
+      error: error => {
+        console.error('[LOAD SERVICES ERROR]', error);
+
+        this.errorMessage =
+          error.error?.message ||
+          'Không thể kết nối đến Care Service.';
+
+        this.loading = false;
+      }
+    });
+  }
+
+  // =========================
+  // FILTER
+  // =========================
+
+  get filteredServices(): CareService[] {
+    const keyword = this.searchText.trim().toLowerCase();
+
+    return this.services.filter(service => {
+      const matchesKeyword =
+        !keyword ||
+        service.name?.toLowerCase().includes(keyword) ||
+        service.category_name?.toLowerCase().includes(keyword);
+
+      const matchesCategory =
+        this.selectedCategoryId === null ||
+        Number(service.category_id) === Number(this.selectedCategoryId);
+
+      return matchesKeyword && matchesCategory;
+    });
   }
 
   get activeCount(): number {
     return this.services.filter(
-      item => item.status === 'Đang hoạt động'
+      item => item.service_status === 'ACTIVE'
     ).length;
   }
 
   get inactiveCount(): number {
     return this.services.filter(
-      item => item.status === 'Ngừng hoạt động'
+      item => item.service_status === 'INACTIVE'
     ).length;
   }
 
-  get selectedPackages(): ServicePackage[] {
-    if (!this.selectedService) return [];
+  // =========================
+  // ADD SERVICE
+  // =========================
 
-    return this.packages.filter(
-      item => item.care_service_id === this.selectedService!.id
-    );
-  }
-
-  // Mở popup hiển thị các gói
-  openPackages(service: CareService): void {
-    this.selectedService = service;
-    this.showPackagesModal = true;
-    this.showPackageForm = false;
-    this.resetPackageForm();
-  }
-
-  closePackagesModal(): void {
-    this.showPackagesModal = false;
-    this.showPackageForm = false;
+  openAddForm(): void {
+    this.isEditing = false;
     this.selectedService = null;
-    this.resetPackageForm();
+    this.showDetail = false;
+
+    this.resetForm();
+    this.clearMessages();
+
+    this.showModal = true;
   }
 
-  // Mở form thêm gói
-  openAddPackageForm(): void {
-    this.isEditingPackage = false;
-    this.editingPackageId = null;
-    this.resetPackageForm();
-    this.showPackageForm = true;
-  }
+  // =========================
+  // VIEW SERVICE DETAIL
+  // =========================
 
-  // Mở form sửa gói
-  editPackage(item: ServicePackage): void {
-    this.isEditingPackage = true;
-    this.editingPackageId = item.id;
+  openDetail(service: CareService): void {
+    this.selectedService = service;
+    this.showDetail = true;
+    this.showModal = true;
+    this.isEditing = false;
 
-    this.packageForm = {
-      name: item.name,
-      description: item.description,
-      price_per_hour: item.price_per_hour
+    this.form = {
+      category_id: Number(service.category_id),
+      name: service.name,
+      description: service.description || '',
+      price_per_hour: Number(service.price_per_hour)
     };
 
-    this.showPackageForm = true;
+    this.clearMessages();
   }
 
-  resetPackageForm(): void {
-    this.packageForm = {
+  // =========================
+  // EDIT SERVICE
+  // =========================
+
+  openEditForm(): void {
+    if (!this.selectedService) {
+      return;
+    }
+
+    this.isEditing = true;
+    this.showDetail = false;
+
+    this.form = {
+      category_id: Number(this.selectedService.category_id),
+      name: this.selectedService.name,
+      description: this.selectedService.description || '',
+      price_per_hour: Number(this.selectedService.price_per_hour)
+    };
+
+    this.clearMessages();
+  }
+
+  // =========================
+  // SAVE SERVICE
+  // =========================
+
+  saveService(): void {
+    const name = this.form.name.trim();
+    const price = Number(this.form.price_per_hour);
+    const categoryId = Number(this.form.category_id);
+
+    if (!name) {
+      this.errorMessage = 'Vui lòng nhập tên dịch vụ.';
+      return;
+    }
+
+    if (!Number.isInteger(categoryId) || categoryId <= 0) {
+      this.errorMessage = 'Vui lòng chọn danh mục.';
+      return;
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      this.errorMessage = 'Giá dịch vụ không hợp lệ.';
+      return;
+    }
+
+    const payload = {
+      category_id: categoryId,
+      name: name,
+      description: this.form.description.trim(),
+      price_per_hour: price
+    };
+
+    this.saving = true;
+    this.clearMessages();
+
+    const isUpdate = this.isEditing && this.selectedService !== null;
+
+    console.log(
+      '[SAVE] Mode:',
+      isUpdate ? 'UPDATE' : 'CREATE'
+    );
+
+    console.log(
+      '[SAVE] Updating service ID:',
+      this.selectedService?.id
+    );
+
+    console.log('[SAVE] Payload:', payload);
+
+    const request = isUpdate
+      ? this.serviceApi.updateService(
+          Number(this.selectedService!.id),
+          payload
+        )
+      : this.serviceApi.createService(payload);
+
+    request.subscribe({
+      next: response => {
+        this.saving = false;
+
+        console.log('[SAVE SUCCESS]', response);
+
+        if (!response.success) {
+          this.errorMessage =
+            response.message || 'Không thể lưu dịch vụ.';
+          return;
+        }
+
+        this.successMessage = isUpdate
+          ? 'Cập nhật dịch vụ thành công.'
+          : 'Thêm dịch vụ thành công.';
+
+        this.closeModal();
+        this.loadServices();
+      },
+
+      error: error => {
+        this.saving = false;
+
+        console.error('[SAVE ERROR] Response:', error.error);
+        console.error('[SAVE ERROR] Status:', error.status);
+        console.error('[SAVE ERROR] URL:', error.url);
+
+        this.errorMessage =
+          error.error?.message ||
+          'Lưu dịch vụ thất bại.';
+      }
+    });
+  }
+
+  // =========================
+  // CHANGE STATUS
+  // =========================
+
+  toggleStatus(service: CareService): void {
+    const newStatus =
+      service.service_status === 'ACTIVE'
+        ? 'INACTIVE'
+        : 'ACTIVE';
+
+    const actionText =
+      newStatus === 'ACTIVE'
+        ? 'kích hoạt lại'
+        : 'ngừng hoạt động';
+
+    if (!confirm(
+      `Bạn có chắc muốn ${actionText} dịch vụ "${service.name}"?`
+    )) {
+      return;
+    }
+
+    this.serviceApi.updateServiceStatus(
+      Number(service.id),
+      newStatus
+    ).subscribe({
+      next: response => {
+        console.log('[STATUS SUCCESS]', response);
+
+        if (!response.success) {
+          this.errorMessage =
+            response.message || 'Không thể cập nhật trạng thái.';
+          return;
+        }
+
+        this.successMessage = 'Cập nhật trạng thái thành công.';
+
+        this.loadServices();
+        this.closeModal();
+      },
+
+      error: error => {
+        console.error('[STATUS ERROR]', error);
+
+        this.errorMessage =
+          error.error?.message ||
+          'Không thể cập nhật trạng thái dịch vụ.';
+      }
+    });
+  }
+
+  // =========================
+  // DELETE SERVICE
+  // =========================
+
+  deleteService(service: CareService): void {
+    const confirmed = confirm(
+      `Bạn có chắc chắn muốn xóa dịch vụ "${service.name}" không?\n\nThao tác này sẽ xóa dữ liệu dịch vụ trong hệ thống.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.serviceApi.deleteService(
+      Number(service.id)
+    ).subscribe({
+      next: response => {
+        console.log('[DELETE SUCCESS]', response);
+
+        if (!response.success) {
+          this.errorMessage =
+            response.message || 'Không thể xóa dịch vụ.';
+          return;
+        }
+
+        this.successMessage = 'Xóa dịch vụ thành công.';
+
+        this.closeModal();
+        this.loadServices();
+      },
+
+      error: error => {
+        console.error('[DELETE ERROR]', error);
+
+        this.errorMessage =
+          error.error?.message ||
+          'Xóa dịch vụ thất bại.';
+      }
+    });
+  }
+
+  // =========================
+  // CLOSE MODAL
+  // =========================
+
+  closeModal(): void {
+    this.showModal = false;
+    this.showDetail = false;
+    this.isEditing = false;
+    this.selectedService = null;
+
+    this.resetForm();
+  }
+
+  resetForm(): void {
+    this.form = {
+      category_id: null,
       name: '',
       description: '',
       price_per_hour: 0
     };
   }
 
-  // Thêm hoặc cập nhật gói trên Frontend
-  savePackage(): void {
-    if (!this.selectedService) return;
-
-    if (
-      !this.packageForm.name.trim() ||
-      !Number.isFinite(Number(this.packageForm.price_per_hour)) ||
-      Number(this.packageForm.price_per_hour) <= 0
-    ) {
-      alert('Vui lòng nhập tên gói và giá tiền hợp lệ!');
-      return;
-    }
-
-    const data: ServicePackage = {
-      id: this.editingPackageId ??
-        Math.max(0, ...this.packages.map(item => item.id)) + 1,
-      care_service_id: this.selectedService.id,
-      name: this.packageForm.name.trim(),
-      description: this.packageForm.description.trim(),
-      price_per_hour: Number(this.packageForm.price_per_hour)
-    };
-
-    if (this.isEditingPackage) {
-      this.packages = this.packages.map(item =>
-        item.id === data.id ? data : item
-      );
-    } else {
-      this.packages = [...this.packages, data];
-    }
-
-    this.showPackageForm = false;
-    this.resetPackageForm();
-  }
-
-  // Xóa gói trên Frontend
-  deletePackage(id: number): void {
-    if (!confirm('Bạn có chắc chắn muốn xóa gói này không?')) {
-      return;
-    }
-
-    this.packages = this.packages.filter(
-      item => item.id !== id
-    );
-  }
-
-  // Xóa dịch vụ trên Frontend
-  deleteService(id: number): void {
-    const service = this.services.find(item => item.id === id);
-
-    if (!service || this.deletingId !== null) return;
-
-    if (!confirm(`Bạn có chắc chắn muốn xóa dịch vụ "${service.name}" không?`)) {
-      return;
-    }
-
-    this.deletingId = id;
-
-    this.services = this.services.filter(
-      item => item.id !== id
-    );
-
-    // Xóa luôn các gói thuộc dịch vụ đó
-    this.packages = this.packages.filter(
-      item => item.care_service_id !== id
-    );
-
-    if (this.selectedService?.id === id) {
-      this.closePackagesModal();
-    }
-
-    this.deletingId = null;
+  clearMessages(): void {
+    this.errorMessage = '';
+    this.successMessage = '';
   }
 }
