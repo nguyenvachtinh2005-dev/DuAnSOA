@@ -3,6 +3,7 @@ package com.soa.homecare.customer.feature.messages
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Home
@@ -200,7 +202,7 @@ private suspend fun fetchServerSupportNotes(userId: Long): Result<List<ServiceNo
                     id = noteId,
                     bookingId = bookingId,
                     category = MessageCategory.SUPPORT,
-                    sender = bookingId?.let { "Bạn • Đơn #$it" } ?: "Bạn",
+                    sender = bookingId?.let { "Bạn • Đơn #$it" } ?: "Bạn • Hỗ trợ chung",
                     title = obj.optCleanString("title", "Yêu cầu hỗ trợ / ghi chú ca"),
                     body = obj.optCleanString("body"),
                     timeLabel = obj.optCleanString("created_at", "Đã lưu DB"),
@@ -253,11 +255,12 @@ private fun loadSavedNotes(context: Context, userId: Long): List<ServiceNoticeMe
     val list = mutableListOf<ServiceNoticeMessage>()
     for (i in 0 until arr.length()) {
         val obj = arr.optJSONObject(i) ?: continue
+        val bookingId = obj.optCleanString("bookingId").ifBlank { null }
         list += ServiceNoticeMessage(
             id = obj.optCleanString("id", "note-$i"),
-            bookingId = obj.optCleanString("bookingId").ifBlank { null },
+            bookingId = bookingId,
             category = MessageCategory.SUPPORT,
-            sender = obj.optCleanString("sender", "Bạn"),
+            sender = obj.optCleanString("sender", bookingId?.let { "Bạn • Đơn #$it" } ?: "Bạn • Hỗ trợ chung"),
             title = obj.optCleanString("title", "Yêu cầu hỗ trợ / ghi chú ca"),
             body = obj.optCleanString("body"),
             timeLabel = obj.optCleanString("timeLabel", "Đã lưu"),
@@ -300,6 +303,7 @@ fun MessageScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedCategory by remember { mutableStateOf(MessageCategory.ALL) }
+    var selectedBookingId by remember(initialBookingId) { mutableStateOf(initialBookingId) }
     var isSyncing by remember { mutableStateOf(true) }
     var isSending by remember { mutableStateOf(false) }
     var syncNotice by remember { mutableStateOf<String?>(null) }
@@ -387,9 +391,13 @@ fun MessageScreen(
         syncNotices(retryPending = true)
     }
 
+    val availableBookingIds = remember(systemMessages.size, systemMessages.map { it.bookingId }) {
+        systemMessages.mapNotNull { it.bookingId }.distinct()
+    }
+
     val visibleMessages = (userMessages + systemMessages).filter { msg ->
         val matchCategory = selectedCategory == MessageCategory.ALL || msg.category == selectedCategory
-        val matchBooking = initialBookingId.isNullOrBlank() || msg.bookingId == initialBookingId || msg.isMine
+        val matchBooking = selectedBookingId.isNullOrBlank() || msg.bookingId == selectedBookingId
         matchCategory && matchBooking
     }
 
@@ -408,7 +416,7 @@ fun MessageScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (initialBookingId.isNullOrBlank()) "Tin nhắn & Thông báo" else "Trao đổi đơn #$initialBookingId",
+                    text = selectedBookingId?.let { "Trao đổi đơn #$it" } ?: "Tin nhắn & Hỗ trợ chung",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -474,6 +482,7 @@ fun MessageScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(visibleMessages, key = { it.id }) { msg ->
+                    val isSelectedCard = !msg.bookingId.isNullOrBlank() && msg.bookingId == selectedBookingId
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = if (msg.isMine) {
@@ -481,8 +490,24 @@ fun MessageScreen(
                         } else {
                             MaterialTheme.colorScheme.surface
                         },
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
+                        border = BorderStroke(
+                            width = if (isSelectedCard) 2.dp else 1.dp,
+                            color = if (isSelectedCard) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val target = msg.bookingId
+                                selectedBookingId = if (target == null || target == selectedBookingId) {
+                                    null
+                                } else {
+                                    target
+                                }
+                            }
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -533,69 +558,102 @@ fun MessageScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedTextField(
-                        value = draftText,
-                        onValueChange = { draftText = it },
-                        placeholder = { Text("Gửi ghi chú/yêu cầu hỗ trợ cho ca...") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    IconButton(
-                        enabled = !isSending,
-                        onClick = {
-                            val trimmed = draftText.trim()
-                            if (trimmed.isNotEmpty()) {
-                                val targetBooking = initialBookingId ?: systemMessages.firstOrNull()?.bookingId
-                                val draftNote = ServiceNoticeMessage(
-                                    id = "user-${System.currentTimeMillis()}",
-                                    bookingId = targetBooking,
-                                    category = MessageCategory.SUPPORT,
-                                    sender = targetBooking?.let { "Bạn • Đơn #$it" } ?: "Bạn",
-                                    title = "Yêu cầu hỗ trợ / ghi chú ca",
-                                    body = trimmed,
-                                    timeLabel = "Vừa gửi",
-                                    isMine = true,
-                                    deliveryStatus = "CHỜ GỬI"
-                                )
-                                userMessages.add(0, draftNote)
-                                saveNotes(context, userId, userMessages.toList())
-                                draftText = ""
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = selectedBookingId == null,
+                            onClick = { selectedBookingId = null },
+                            label = { Text("Hỗ trợ riêng", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        availableBookingIds.forEach { bId ->
+                            FilterChip(
+                                selected = selectedBookingId == bId,
+                                onClick = {
+                                    selectedBookingId = if (selectedBookingId == bId) null else bId
+                                },
+                                label = { Text("Đơn #$bId", style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
 
-                                coroutineScope.launch {
-                                    isSending = true
-                                    val result = postSupportNoteToServer(userId, draftNote)
-                                    val idx = userMessages.indexOfFirst { it.id == draftNote.id }
-                                    result
-                                        .onSuccess {
-                                            if (idx >= 0) {
-                                                userMessages[idx] = draftNote.copy(deliveryStatus = "ĐÃ GỬI DB")
-                                            }
-                                            syncNotice = null
-                                        }
-                                        .onFailure { err ->
-                                            if (idx >= 0) {
-                                                userMessages[idx] = draftNote.copy(deliveryStatus = "CHỜ GỬI")
-                                            }
-                                            syncNotice = "Đã lưu tạm CHỜ GỬI (${err.localizedMessage ?: err.message ?: "lỗi mạng"}). Bấm làm mới để gửi lại."
-                                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = draftText,
+                            onValueChange = { draftText = it },
+                            placeholder = {
+                                Text(
+                                    selectedBookingId?.let { "Gửi hỗ trợ cho đơn #$it..." }
+                                        ?: "Gửi hỗ trợ riêng (không gắn đơn)..."
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        IconButton(
+                            enabled = !isSending,
+                            onClick = {
+                                val trimmed = draftText.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    val targetBooking = selectedBookingId
+                                    val draftNote = ServiceNoticeMessage(
+                                        id = "user-${System.currentTimeMillis()}",
+                                        bookingId = targetBooking,
+                                        category = MessageCategory.SUPPORT,
+                                        sender = targetBooking?.let { "Bạn • Đơn #$it" } ?: "Bạn • Hỗ trợ chung",
+                                        title = targetBooking?.let { "Yêu cầu hỗ trợ đơn #$it" } ?: "Yêu cầu hỗ trợ riêng",
+                                        body = trimmed,
+                                        timeLabel = "Vừa gửi",
+                                        isMine = true,
+                                        deliveryStatus = "CHỜ GỬI"
+                                    )
+                                    userMessages.add(0, draftNote)
                                     saveNotes(context, userId, userMessages.toList())
-                                    isSending = false
+                                    draftText = ""
+
+                                    coroutineScope.launch {
+                                        isSending = true
+                                        val result = postSupportNoteToServer(userId, draftNote)
+                                        val idx = userMessages.indexOfFirst { it.id == draftNote.id }
+                                        result
+                                            .onSuccess {
+                                                if (idx >= 0) {
+                                                    userMessages[idx] = draftNote.copy(deliveryStatus = "ĐÃ GỬI DB")
+                                                }
+                                                syncNotice = null
+                                            }
+                                            .onFailure { err ->
+                                                if (idx >= 0) {
+                                                    userMessages[idx] = draftNote.copy(deliveryStatus = "CHỜ GỬI")
+                                                }
+                                                syncNotice = "Đã lưu tạm CHỜ GỬI (${err.localizedMessage ?: err.message ?: "lỗi mạng"}). Bấm làm mới để gửi lại."
+                                            }
+                                        saveNotes(context, userId, userMessages.toList())
+                                        isSending = false
+                                    }
                                 }
                             }
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Gửi ghi chú",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Gửi ghi chú",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }
