@@ -21,20 +21,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.soa.homecare.customer.core.ui.components.CustomerFooter
 import com.soa.homecare.customer.core.ui.components.CustomerTab
 import com.soa.homecare.customer.feature.booking.formatVnd
+import kotlinx.coroutines.launch
 
 @Composable
 fun ActivityScreen(
@@ -50,17 +57,101 @@ fun ActivityScreen(
     onTabSelected: (CustomerTab) -> Unit,
     onPayItem: (ActivityBookingItem) -> Unit,
     onCreateNewBooking: () -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    userId: Long = 1L,
+    onRemoteItemsSynced: (List<ActivityBookingItem>) -> Unit = {}
 ) {
-    var selectedFilter by remember { mutableStateOf(ActivityFilter.ALL) }
+    val coroutineScope = rememberCoroutineScope()
 
-    val filteredItems = remember(items, selectedFilter) {
-        when (selectedFilter) {
-            ActivityFilter.ALL -> items
-            ActivityFilter.PENDING_PAYMENT -> items.filter { it.status == "Chờ thanh toán" }
-            ActivityFilter.CONFIRMED -> items.filter { it.status == "Đã xác nhận" }
-            ActivityFilter.IN_PROGRESS -> items.filter { it.status == "Đang thực hiện" }
-            ActivityFilter.COMPLETED -> items.filter { it.status == "Hoàn tất" }
+    var selectedFilter by remember { mutableStateOf(ActivityFilter.ALL) }
+    var uiState by remember {
+        mutableStateOf<ActivityUiState>(
+            if (items.isEmpty()) {
+                ActivityUiState.Loading
+            } else {
+                ActivityUiState.Success(items = items)
+            }
+        )
+    }
+
+    fun syncFromXampp(showBlockingLoading: Boolean = false) {
+        coroutineScope.launch {
+            val currentList = when (val state = uiState) {
+                is ActivityUiState.Success -> state.items
+                is ActivityUiState.Error -> state.cachedItems.ifEmpty { items }
+                ActivityUiState.Loading -> items
+            }
+
+            uiState = if (showBlockingLoading && currentList.isEmpty()) {
+                ActivityUiState.Loading
+            } else {
+                ActivityUiState.Success(
+                    items = currentList,
+                    selectedFilter = selectedFilter,
+                    isSyncingRemote = true,
+                    syncNotice = null
+                )
+            }
+
+            val result = fetchActivityBookingsFromXampp(
+                userId = userId,
+                fallbackItems = currentList
+            )
+
+            result
+                .onSuccess { syncedItems ->
+                    onRemoteItemsSynced(syncedItems)
+                    uiState = ActivityUiState.Success(
+                        items = syncedItems,
+                        selectedFilter = selectedFilter,
+                        isSyncingRemote = false,
+                        syncNotice = null
+                    )
+                }
+                .onFailure { err ->
+                    val fallback = currentList.ifEmpty { items }
+                    uiState = if (fallback.isNotEmpty()) {
+                        ActivityUiState.Success(
+                            items = fallback,
+                            selectedFilter = selectedFilter,
+                            isSyncingRemote = false,
+                            syncNotice = "Không đồng bộ được XAMPP (${err.message ?: "lỗi mạng"}), đang hiển thị dữ liệu hiện tại."
+                        )
+                    } else {
+                        ActivityUiState.Error(
+                            message = err.message ?: "Không tải được danh sách hoạt động từ XAMPP.",
+                            cachedItems = fallback
+                        )
+                    }
+                }
+        }
+    }
+
+    LaunchedEffect(userId) {
+        syncFromXampp(showBlockingLoading = items.isEmpty())
+    }
+
+    LaunchedEffect(items) {
+        val state = uiState
+        if (state is ActivityUiState.Success && !state.isSyncingRemote && items.isNotEmpty()) {
+            uiState = state.copy(items = items)
+        } else if (state is ActivityUiState.Loading && items.isNotEmpty()) {
+            uiState = ActivityUiState.Success(items = items, selectedFilter = selectedFilter)
+        }
+    }
+
+    val activeSourceItems = when (val state = uiState) {
+        is ActivityUiState.Success -> state.items
+        is ActivityUiState.Error -> state.cachedItems
+        ActivityUiState.Loading -> items
+    }
+
+    val filteredItems = remember(activeSourceItems, selectedFilter) {
+        val filterStage = selectedFilter.stage
+        if (filterStage == null) {
+            activeSourceItems
+        } else {
+            activeSourceItems.filter { it.stage == filterStage }
         }
     }
 
@@ -94,18 +185,35 @@ fun ActivityScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Button(
-                    onClick = onCreateNewBooking,
-                    shape = RoundedCornerShape(10.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Đặt lịch mới",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Đặt lịch mới")
+                    IconButton(
+                        onClick = { syncFromXampp(showBlockingLoading = false) }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Đồng bộ XAMPP"
+                        )
+                    }
+                    Button(
+                        onClick = onCreateNewBooking,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Đặt lịch mới",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Đặt lịch mới")
+                    }
                 }
+            }
+
+            if ((uiState as? ActivityUiState.Success)?.isSyncingRemote == true) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Row(
@@ -117,7 +225,13 @@ fun ActivityScreen(
                 ActivityFilter.entries.forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
+                        onClick = {
+                            selectedFilter = filter
+                            val current = uiState
+                            if (current is ActivityUiState.Success) {
+                                uiState = current.copy(selectedFilter = filter)
+                            }
+                        },
                         label = {
                             Text(
                                 text = filter.label,
@@ -129,26 +243,94 @@ fun ActivityScreen(
                 }
             }
 
-            if (filteredItems.isEmpty()) {
+            val notice = (uiState as? ActivityUiState.Success)?.syncNotice
+            if (!notice.isNullOrBlank()) {
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Chưa có hoạt động nào trong mục \"${selectedFilter.label}\".",
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = notice,
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
-            } else {
-                filteredItems.forEach { item ->
-                    ActivityItemCard(
-                        item = item,
-                        onPayClick = { onPayItem(item) }
-                    )
+            }
+
+            when (val state = uiState) {
+                ActivityUiState.Loading -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = "Đang tải trạng thái đơn từ XAMPP...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+
+                is ActivityUiState.Error -> {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = state.message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Button(onClick = { syncFromXampp(showBlockingLoading = true) }) {
+                                Text("Thử lại")
+                            }
+                        }
+                    }
+                }
+
+                is ActivityUiState.Success -> {
+                    if (filteredItems.isEmpty()) {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Chưa có hoạt động nào trong mục \"${selectedFilter.label}\".",
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        filteredItems.forEach { item ->
+                            ActivityItemCard(
+                                item = item,
+                                onPayClick = { onPayItem(item) }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -177,19 +359,19 @@ private fun ActivityItemCard(
     item: ActivityBookingItem,
     onPayClick: () -> Unit
 ) {
-    val isPendingPayment = item.status == "Chờ thanh toán"
+    val canPay = item.stage == BookingLifecycleStage.BEFORE_BOOKING && !item.isPaidForHistory
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = isPendingPayment) {
-                if (isPendingPayment) onPayClick()
+            .clickable(enabled = canPay) {
+                if (canPay) onPayClick()
             },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (isPendingPayment) {
+            color = if (canPay) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.outlineVariant
@@ -215,18 +397,18 @@ private fun ActivityItemCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isPendingPayment) {
+                    color = if (canPay) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.secondaryContainer
                     }
                 ) {
                     Text(
-                        text = item.status,
+                        text = "${item.stage.stepIndex}/5 • ${item.stage.label}",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isPendingPayment) {
+                        color = if (canPay) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSecondaryContainer
@@ -234,6 +416,8 @@ private fun ActivityItemCard(
                     )
                 }
             }
+
+            LifecycleStepBar(currentStep = item.stage.stepIndex)
 
             Text(
                 text = item.optionTitle,
@@ -247,6 +431,14 @@ private fun ActivityItemCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (!item.caregiverName.isNullOrBlank()) {
+                Text(
+                    text = "Người chăm sóc: ${item.caregiverName}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Text(
                 text = "Thời gian: ${item.startDateTime} • ${item.timeSlot}",
@@ -274,7 +466,7 @@ private fun ActivityItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Chi phí dự kiến",
+                    text = if (item.isPaidForHistory) "Đã thanh toán" else "Chi phí dự kiến",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -286,7 +478,7 @@ private fun ActivityItemCard(
                 )
             }
 
-            if (isPendingPayment) {
+            if (canPay) {
                 Button(
                     onClick = onPayClick,
                     modifier = Modifier
@@ -302,6 +494,29 @@ private fun ActivityItemCard(
                     Text("Thanh toán")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LifecycleStepBar(currentStep: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (step in 1..5) {
+            val active = step <= currentStep
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(5.dp),
+                shape = RoundedCornerShape(999.dp),
+                color = if (active) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+            ) {}
         }
     }
 }

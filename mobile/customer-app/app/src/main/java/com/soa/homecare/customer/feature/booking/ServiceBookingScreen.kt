@@ -24,24 +24,34 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.soa.homecare.customer.feature.dashboard.ServiceCategory
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServiceBookingScreen(
     category: ServiceCategory,
@@ -49,17 +59,53 @@ fun ServiceBookingScreen(
     onNavigateToPayment: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
     val options = remember(category.name) { getOptionsForService(category.name) }
     val timeSlots = listOf("Buổi sáng (08:00)", "Buổi chiều (14:00)", "Buổi tối (18:30)")
 
+    val savedRecipients = RecipientDirectoryStore.recipients
+    val availableCaregivers = CaregiverDirectoryStore.caregivers
+    val orderedCaregivers = remember(category.name, availableCaregivers.size) {
+        suggestedCaregiversForService(category.name, availableCaregivers.toList())
+    }
+
+    LaunchedEffect(Unit) {
+        fetchRecipientsSafe()
+        fetchCaregiversSafe()
+    }
+
     var selectedOption by remember(category.name) { mutableStateOf(options.first()) }
     var selectedSlot by remember { mutableStateOf(timeSlots.first()) }
-    var recipientName by remember { mutableStateOf("") }
+
+    var useNewRecipient by remember { mutableStateOf(false) }
+    var recipientDropdownExpanded by remember { mutableStateOf(false) }
+    var selectedRecipient by remember { mutableStateOf(savedRecipients.firstOrNull()) }
+    var newRecipientName by remember { mutableStateOf("") }
+
     var address by remember { mutableStateOf("") }
     var startDateTime by remember { mutableStateOf("2026-12-15 08:00") }
     var note by remember { mutableStateOf("") }
+
+    var selectedCaregiver by remember { mutableStateOf<CaregiverOption?>(null) }
+    var caregiverDropdownExpanded by remember { mutableStateOf(false) }
+
+    var selectedPaymentMethod by remember { mutableStateOf(PaymentMethod.CASH) }
+
+    var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var createdDraft by remember { mutableStateOf<ServiceBookingDraft?>(null) }
+
+    LaunchedEffect(savedRecipients.size) {
+        if (selectedRecipient == null && savedRecipients.isNotEmpty()) {
+            selectedRecipient = savedRecipients.first()
+        }
+    }
+
+    val effectiveRecipientName = if (useNewRecipient) {
+        newRecipientName.trim()
+    } else {
+        selectedRecipient?.fullName.orEmpty()
+    }
 
     val estimatedCost = remember(selectedOption, selectedSlot) {
         val surcharge = if (selectedSlot.contains("tối", ignoreCase = true)) 30_000L else 0L
@@ -213,16 +259,106 @@ fun ServiceBookingScreen(
                 }
             }
 
-            OutlinedTextField(
-                value = recipientName,
-                onValueChange = {
-                    recipientName = it
-                    errorMessage = null
-                },
-                label = { Text("Người được chăm sóc *") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+            Text(
+                text = "Người được chăm sóc *",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = !useNewRecipient,
+                    onClick = {
+                        useNewRecipient = false
+                        errorMessage = null
+                    },
+                    label = { Text("Có sẵn") }
+                )
+                FilterChip(
+                    selected = useNewRecipient,
+                    onClick = {
+                        useNewRecipient = true
+                        errorMessage = null
+                    },
+                    label = { Text("Người mới") }
+                )
+            }
+
+            if (!useNewRecipient) {
+                ExposedDropdownMenuBox(
+                    expanded = recipientDropdownExpanded,
+                    onExpandedChange = { recipientDropdownExpanded = !recipientDropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedRecipient?.fullName.orEmpty(),
+                        onValueChange = {},
+                        readOnly = true,
+                        placeholder = { Text("Chưa có người có sẵn, bấm Người mới để thêm") },
+                        label = { Text("Chọn từ danh sách có sẵn") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = recipientDropdownExpanded)
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = recipientDropdownExpanded,
+                        onDismissRequest = { recipientDropdownExpanded = false }
+                    ) {
+                        if (savedRecipients.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Danh sách trống — chuyển sang Người mới") },
+                                onClick = {
+                                    useNewRecipient = true
+                                    recipientDropdownExpanded = false
+                                }
+                            )
+                        } else {
+                            savedRecipients.forEach { item ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(item.fullName, fontWeight = FontWeight.Medium)
+                                            val meta = listOfNotNull(
+                                                item.phone,
+                                                if (item.isCustom) "Đã lưu mới" else "Từ hệ thống"
+                                            ).joinToString(" • ")
+                                            if (meta.isNotBlank()) {
+                                                Text(
+                                                    text = meta,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedRecipient = item
+                                        errorMessage = null
+                                        recipientDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                OutlinedTextField(
+                    value = newRecipientName,
+                    onValueChange = {
+                        newRecipientName = it
+                        errorMessage = null
+                    },
+                    label = { Text("Nhập tên người được chăm sóc mới *") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
 
             OutlinedTextField(
                 value = address,
@@ -253,6 +389,100 @@ fun ServiceBookingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2
             )
+
+            Text(
+                text = "Người chăm sóc",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            ExposedDropdownMenuBox(
+                expanded = caregiverDropdownExpanded,
+                onExpandedChange = { caregiverDropdownExpanded = !caregiverDropdownExpanded }
+            ) {
+                OutlinedTextField(
+                    value = selectedCaregiver?.let {
+                        val phonePart = it.phone?.takeIf(String::isNotBlank)?.let { p -> " ($p)" }.orEmpty()
+                        "${it.fullName}$phonePart"
+                    } ?: "Tự động ghép người chăm sóc phù hợp",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Chọn từ danh sách có sẵn") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = caregiverDropdownExpanded)
+                    },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = caregiverDropdownExpanded,
+                    onDismissRequest = { caregiverDropdownExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Tự động ghép người chăm sóc phù hợp") },
+                        onClick = {
+                            selectedCaregiver = null
+                            caregiverDropdownExpanded = false
+                        }
+                    )
+                    orderedCaregivers.forEach { caregiver ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(caregiver.fullName, fontWeight = FontWeight.Medium)
+                                    val meta = listOfNotNull(
+                                        caregiver.specialty,
+                                        caregiver.phone,
+                                        if (caregiver.isCustom) "Đã lưu mới" else null
+                                    ).joinToString(" • ")
+                                    if (meta.isNotBlank()) {
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                selectedCaregiver = caregiver
+                                caregiverDropdownExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Phương thức thanh toán",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PaymentMethod.entries.forEach { method ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedPaymentMethod = method }
+                            .padding(vertical = 2.dp)
+                    ) {
+                        RadioButton(
+                            selected = selectedPaymentMethod == method,
+                            onClick = { selectedPaymentMethod = method }
+                        )
+                        Text(
+                            text = method.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+            }
 
             Card(
                 colors = CardDefaults.cardColors(
@@ -299,6 +529,7 @@ fun ServiceBookingScreen(
             }
 
             if (createdDraft != null) {
+                val draft = createdDraft!!
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -307,13 +538,28 @@ fun ServiceBookingScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Đã tạo lịch đặt cho ${createdDraft?.recipientName} (${createdDraft?.serviceName}). Vui lòng sang mục Thanh toán để hoàn tất.",
+                            text = "Đã gửi yêu cầu tìm người chăm sóc cho ${draft.recipientName} (${draft.serviceName}).",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "Người chăm sóc: ${draft.caregiverName ?: "Đang tự động ghép"} • Thanh toán: ${
+                                PaymentMethod.entries.find { it.apiValue == draft.paymentMethod }?.label ?: draft.paymentMethod
+                            }",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                        if (draft.isNewRecipient) {
+                            Text(
+                                text = "Đã lưu ${draft.recipientName} vào danh sách người được chăm sóc.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                         Button(
                             onClick = onNavigateToPayment,
                             modifier = Modifier
@@ -336,43 +582,79 @@ fun ServiceBookingScreen(
 
             if (createdDraft == null) {
                 Button(
+                    enabled = !isSubmitting,
                     onClick = {
                         when {
-                            recipientName.isBlank() -> {
-                                errorMessage = "Vui lòng nhập tên người được chăm sóc"
-                                createdDraft = null
+                            effectiveRecipientName.isBlank() -> {
+                                errorMessage = "Vui lòng chọn hoặc nhập tên người được chăm sóc"
+                                return@Button
                             }
                             address.isBlank() -> {
                                 errorMessage = "Vui lòng nhập địa chỉ thực hiện dịch vụ"
-                                createdDraft = null
+                                return@Button
                             }
                             startDateTime.isBlank() -> {
                                 errorMessage = "Vui lòng nhập ngày và giờ bắt đầu"
-                                createdDraft = null
+                                return@Button
                             }
-                            else -> {
-                                errorMessage = null
-                                val draft = ServiceBookingDraft(
-                                    serviceName = category.name,
-                                    optionTitle = selectedOption.title,
-                                    timeSlot = selectedSlot,
-                                    recipientName = recipientName.trim(),
-                                    address = address.trim(),
-                                    startDateTime = startDateTime.trim(),
-                                    note = note.trim(),
-                                    estimatedCost = estimatedCost,
-                                    status = "Chờ thanh toán"
-                                )
-                                createdDraft = draft
-                                onBookedSuccess(draft)
-                            }
+                        }
+
+                        errorMessage = null
+                        val isNewRecipientFlag = useNewRecipient || savedRecipients.none {
+                            it.fullName.equals(effectiveRecipientName, ignoreCase = true)
+                        }
+
+                        val baseDraft = ServiceBookingDraft(
+                            serviceName = category.name,
+                            optionTitle = selectedOption.title,
+                            timeSlot = selectedSlot,
+                            recipientName = effectiveRecipientName,
+                            address = address.trim(),
+                            startDateTime = startDateTime.trim(),
+                            note = note.trim(),
+                            estimatedCost = estimatedCost,
+                            status = "Đang tìm người chăm sóc",
+                            paymentMethod = selectedPaymentMethod.apiValue,
+                            isNewRecipient = isNewRecipientFlag,
+                            caregiverId = selectedCaregiver?.id,
+                            caregiverName = selectedCaregiver?.fullName,
+                            caregiverPhone = selectedCaregiver?.phone,
+                            caregiverSpecialty = selectedCaregiver?.specialty,
+                            isNewCaregiver = false,
+                            dispatchStatus = "SEARCHING_CAREGIVER"
+                        )
+
+                        isSubmitting = true
+                        coroutineScope.launch {
+                            val result = submitBookingAndFindCaregiver(
+                                draft = baseDraft,
+                                paymentMethod = selectedPaymentMethod,
+                                selectedCaregiver = selectedCaregiver
+                            )
+                            isSubmitting = false
+                            result
+                                .onSuccess { submittedDraft ->
+                                    RecipientDirectoryStore.commitFromDraft(submittedDraft)
+                                    createdDraft = submittedDraft
+                                    onBookedSuccess(submittedDraft)
+                                }
+                                .onFailure { err ->
+                                    errorMessage = err.message ?: "Không thể gửi yêu cầu đặt lịch"
+                                }
                         }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text("Đặt lịch")
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Đặt lịch & tìm người chăm sóc")
+                    }
                 }
             }
 
@@ -380,14 +662,14 @@ fun ServiceBookingScreen(
                 onClick = onNavigateBack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(46.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Quay lại",
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text("Quay lại")
             }
         }

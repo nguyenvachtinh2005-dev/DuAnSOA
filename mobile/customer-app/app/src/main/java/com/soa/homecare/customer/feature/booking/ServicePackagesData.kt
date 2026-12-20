@@ -68,3 +68,21 @@ fun getOptionsForService(serviceName: String): List<ServiceOptionItem> {
         )
     }
 }
+
+fun suggestedCaregiversForService(
+    serviceName: String,
+    allCaregivers: List<CaregiverOption>
+): List<CaregiverOption> {
+    val keyword = when {
+        serviceName.contains("vật lý trị liệu", ignoreCase = true) -> "vật lý trị liệu"
+        serviceName.contains("điều dưỡng", ignoreCase = true) -> "điều dưỡng"
+        serviceName.contains("cao tuổi", ignoreCase = true) -> "người cao tuổi"
+        else -> null
+    } ?: return allCaregivers
+
+    val matched = allCaregivers.filter {
+        it.specialty?.contains(keyword, ignoreCase = true) == true
+    }
+    val others = allCaregivers.filterNot { it in matched }
+    return matched + others
+}

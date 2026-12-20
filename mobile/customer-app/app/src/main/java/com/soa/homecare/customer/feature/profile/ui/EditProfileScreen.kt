@@ -32,8 +32,9 @@ fun EditProfileScreen(
     val updateState by viewModel.updateState.collectAsState()
 
     var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var dateOfBirth by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
     var avatarUrl by remember { mutableStateOf("") }
     var isFormFilled by remember { mutableStateOf(false) }
 
@@ -41,8 +42,9 @@ fun EditProfileScreen(
         if (profileState is UiState.Success && !isFormFilled) {
             val user = (profileState as UiState.Success).data
             fullName = user.fullName
-            email = user.email
-            phone = user.phoneNumber
+            phone = (user.phone ?: user.phoneNumber).orEmpty()
+            dateOfBirth = user.dateOfBirth.orEmpty()
+            gender = user.gender.orEmpty()
             avatarUrl = user.avatarUrl.orEmpty()
             isFormFilled = true
         }
@@ -149,19 +151,26 @@ fun EditProfileScreen(
                     )
 
                     OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email *") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Số điện thoại *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
 
                     OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Số điện thoại *") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        value = dateOfBirth,
+                        onValueChange = { dateOfBirth = it },
+                        label = { Text("Ngày sinh (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    OutlinedTextField(
+                        value = gender,
+                        onValueChange = { gender = it },
+                        label = { Text("Giới tính (MALE / FEMALE / OTHER)") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -177,7 +186,15 @@ fun EditProfileScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Button(
-                        onClick = { viewModel.updateProfile(fullName, email, phone, avatarUrl) },
+                        onClick = {
+                            viewModel.updateProfile(
+                                fullName = fullName,
+                                phone = phone,
+                                dateOfBirth = dateOfBirth,
+                                gender = gender,
+                                avatarUrl = avatarUrl
+                            )
+                        },
                         enabled = updateState !is UiState.Loading,
                         modifier = Modifier
                             .fillMaxWidth()

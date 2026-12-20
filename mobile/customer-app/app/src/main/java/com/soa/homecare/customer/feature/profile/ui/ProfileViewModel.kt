@@ -1,6 +1,5 @@
 package com.soa.homecare.customer.feature.profile.ui
 
-import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.soa.homecare.customer.core.ui.UiState
@@ -33,13 +32,15 @@ class ProfileViewModel(private val repository: ProfileRepository) : ViewModel() 
         }
     }
 
-    fun updateProfile(fullName: String, email: String, phone: String, avatarUrl: String?) {
+    fun updateProfile(
+        fullName: String,
+        phone: String,
+        dateOfBirth: String?,
+        gender: String?,
+        avatarUrl: String?
+    ) {
         if (fullName.isBlank()) {
             _updateState.value = UiState.Error("Họ tên không được để trống")
-            return
-        }
-        if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-            _updateState.value = UiState.Error("Định dạng email không hợp lệ")
             return
         }
         if (!phone.trim().matches(Regex("^0\\d{9}$"))) {
@@ -51,8 +52,9 @@ class ProfileViewModel(private val repository: ProfileRepository) : ViewModel() 
             _updateState.value = UiState.Loading
             val request = UpdateProfileRequest(
                 fullName = fullName.trim(),
-                email = email.trim(),
-                phoneNumber = phone.trim(),
+                phone = phone.trim(),
+                dateOfBirth = dateOfBirth?.trim()?.ifBlank { null },
+                gender = gender?.trim()?.ifBlank { null },
                 avatarUrl = avatarUrl?.trim()?.ifBlank { null }
             )
             repository.updateProfile(request)
@@ -61,7 +63,7 @@ class ProfileViewModel(private val repository: ProfileRepository) : ViewModel() 
                     _updateState.value = UiState.Success("Cập nhật thông tin cá nhân thành công")
                 }
                 .onFailure {
-                    _updateState.value = UiState.Error(it.message ?: "Email hoặc số điện thoại đã được sử dụng")
+                    _updateState.value = UiState.Error(it.message ?: "Cập nhật hồ sơ thất bại")
                 }
         }
     }

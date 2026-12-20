@@ -14,17 +14,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.soa.homecare.customer.core.network.ApiConfig
 import com.soa.homecare.customer.core.ui.UiState
 import com.soa.homecare.customer.core.ui.components.CustomerTab
 import com.soa.homecare.customer.feature.activity.ActivityBookingItem
 import com.soa.homecare.customer.feature.activity.ActivityScreen
 import com.soa.homecare.customer.feature.activity.defaultActivityItems
 import com.soa.homecare.customer.feature.activity.toActivityItem
+import com.soa.homecare.customer.feature.booking.RecipientDirectoryStore
 import com.soa.homecare.customer.feature.booking.ServiceBookingDraft
 import com.soa.homecare.customer.feature.booking.ServiceBookingScreen
 import com.soa.homecare.customer.feature.dashboard.CustomerDashboardScreen
 import com.soa.homecare.customer.feature.dashboard.ServiceCategory
 import com.soa.homecare.customer.feature.dashboard.defaultServiceCategories
+import com.soa.homecare.customer.feature.messages.MessageScreen
 import com.soa.homecare.customer.feature.payment.PaymentScreen
 import com.soa.homecare.customer.feature.profile.data.remote.ProfileApiService
 import com.soa.homecare.customer.feature.profile.data.repository.ProfileRepository
@@ -34,6 +37,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 private const val ACTIVITY_ROUTE = "activity"
+private const val MESSAGES_ROUTE = "messages"
 
 @Composable
 fun AppNavHost(
@@ -67,8 +71,7 @@ fun AppNavHost(
                 }
             }
             CustomerTab.MESSAGES -> {
-                navController.navigate(AppRoutes.HOME) {
-                    popUpTo(AppRoutes.HOME) { inclusive = false }
+                navController.navigate(MESSAGES_ROUTE) {
                     launchSingleTop = true
                 }
             }
@@ -129,10 +132,26 @@ fun AppNavHost(
             )
         }
 
+        composable(MESSAGES_ROUTE) {
+            MessageScreen(
+                onTabSelected = handleTabSelected,
+                onProfileClick = {
+                    navController.navigate(AppRoutes.PROFILE)
+                },
+                onNavigateHome = {
+                    navController.navigate(AppRoutes.HOME) {
+                        popUpTo(AppRoutes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                userId = 1L
+            )
+        }
+
         composable(AppRoutes.PROFILE) {
             val profileViewModel = remember {
                 val retrofit = Retrofit.Builder()
-                    .baseUrl("http://10.0.2.2:3000/")
+                    .baseUrl(ApiConfig.BASE_URL)
                     .addConverterFactory(GsonConverterFactory.create())
                     .build()
                 val apiService = retrofit.create(ProfileApiService::class.java)
@@ -168,8 +187,12 @@ fun AppNavHost(
             ServiceBookingScreen(
                 category = selectedCategory,
                 onBookedSuccess = { draft ->
-                    pendingBooking = draft
-                    activityItems.add(0, draft.toActivityItem())
+                    val normalizedDraft = draft.copy(isNewCaregiver = false)
+                    pendingBooking = normalizedDraft
+                    if (normalizedDraft.isNewRecipient) {
+                        RecipientDirectoryStore.commitFromDraft(normalizedDraft)
+                    }
+                    activityItems.add(0, normalizedDraft.toActivityItem())
                 },
                 onNavigateToPayment = {
                     navController.navigate(AppRoutes.PAYMENT) {
@@ -186,19 +209,40 @@ fun AppNavHost(
             PaymentScreen(
                 booking = pendingBooking,
                 onPaymentCompleted = { updated ->
-                    pendingBooking = updated
+                    val previous = pendingBooking
                     if (updated != null) {
+                        val mergedDraft = previous?.let { prev ->
+                            updated.copy(
+                                recipientName = updated.recipientName.ifBlank { prev.recipientName },
+                                isNewRecipient = updated.isNewRecipient || prev.isNewRecipient,
+                                caregiverId = updated.caregiverId ?: prev.caregiverId,
+                                caregiverName = updated.caregiverName ?: prev.caregiverName,
+                                caregiverPhone = updated.caregiverPhone ?: prev.caregiverPhone,
+                                caregiverSpecialty = updated.caregiverSpecialty ?: prev.caregiverSpecialty,
+                                isNewCaregiver = false,
+                                paymentMethod = updated.paymentMethod.ifBlank { prev.paymentMethod }
+                            )
+                        } ?: updated.copy(isNewCaregiver = false)
+
+                        pendingBooking = mergedDraft
+
+                        if (mergedDraft.isNewRecipient) {
+                            RecipientDirectoryStore.commitFromDraft(mergedDraft)
+                        }
+
                         val matchIndex = activityItems.indexOfFirst {
-                            it.serviceName == updated.serviceName &&
-                                    it.startDateTime == updated.startDateTime &&
-                                    it.recipientName == updated.recipientName
+                            it.serviceName == mergedDraft.serviceName &&
+                                    it.startDateTime == mergedDraft.startDateTime &&
+                                    it.recipientName == mergedDraft.recipientName
                         }
                         if (matchIndex >= 0) {
                             activityItems[matchIndex] = activityItems[matchIndex].copy(
-                                status = updated.status.ifBlank { "Đã xác nhận" },
-                                estimatedCost = updated.estimatedCost
+                                status = mergedDraft.status.ifBlank { "Đã xác nhận" },
+                                estimatedCost = mergedDraft.estimatedCost
                             )
                         }
+                    } else {
+                        pendingBooking = null
                     }
                 },
                 onTabSelected = handleTabSelected,
