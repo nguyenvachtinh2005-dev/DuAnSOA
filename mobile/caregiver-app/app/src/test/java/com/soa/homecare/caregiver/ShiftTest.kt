@@ -11,7 +11,7 @@ class ShiftTest {
 
     @Test fun onlyAcceptedInProgressBookingsAreActive() {
         assertTrue(active.isActiveShift())
-        for (status in listOf("PENDING", "CONFIRMED", "CANCELLED", "COMPLETED")) {
+        for (status in listOf("ACCEPTED", "CONFIRMED", "CANCELLED", "COMPLETED")) {
             assertFalse(active.copy(bookingStatus = status).isActiveShift())
         }
         assertFalse(active.copy(assignmentStatus = "REJECTED").isActiveShift())
