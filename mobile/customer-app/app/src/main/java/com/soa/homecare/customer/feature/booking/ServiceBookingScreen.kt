@@ -19,24 +19,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,10 +56,74 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.soa.homecare.customer.feature.dashboard.ServiceCategory
 import kotlinx.coroutines.launch
+import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DIACRITICS_RANGE = Regex("[\u0300-\u036f]+")
+private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+
+private fun String.normalizedCaregiverKey(): String = Normalizer
+    .normalize(this, Normalizer.Form.NFD)
+    .replace(DIACRITICS_RANGE, "")
+    .replace('đ', 'd')
+    .replace('Đ', 'D')
+    .lowercase()
+    .trim()
+
+private fun matchesCaregiverForService(caregiver: CaregiverOption, categoryName: String): Boolean {
+    val cat = categoryName.normalizedCaregiverKey()
+    if (cat.isBlank()) return true
+
+    val combined = "${caregiver.specialty.orEmpty()} ${caregiver.fullName}".normalizedCaregiverKey()
+
+    val keywords = when {
+        cat.contains("cao " + "tuoi") -> listOf("cao " + "tuoi", "le thu " + "ha")
+        cat.contains("vat ly") || cat.contains("ph" + "cn") || cat.contains("phuc " + "hoi") ->
+            listOf("vat ly", "ph" + "cn", "phuc " + "hoi", "tran minh " + "khoa", "dang quoc " + "bao")
+        cat.contains("hoi " + "suc") || cat.contains("cap " + "cuu") ->
+            listOf("hoi " + "suc", "cap " + "cuu", "pham ngoc " + "mai")
+        cat.contains("dieu " + "duong") ->
+            listOf("dieu " + "duong", "tran truong " + "thach")
+        else -> listOf(cat)
+    }
+    return keywords.any { combined.contains(it) }
+}
+
+private fun filterCaregiversStrictlyForService(
+    categoryName: String,
+    caregivers: List<CaregiverOption>
+): List<CaregiverOption> {
+    val suggested = suggestedCaregiversForService(categoryName, caregivers)
+    val strict = suggested.filter { matchesCaregiverForService(it, categoryName) }
+    return strict.ifEmpty { suggested }
+}
+
+private fun parseStartDateTimeOrDefault(raw: String): LocalDateTime {
+    val trimmed = raw.trim()
+    val normalized = trimmed.replace('T', ' ')
+    val candidates = listOf(
+        DATE_TIME_FORMATTER,
+        DateTimeFormatter.ofPattern("yyyy-MM-dd H:mm", Locale.US),
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+    )
+    for (fmt in candidates) {
+        runCatching { return LocalDateTime.parse(normalized, fmt) }
+    }
+    return LocalDateTime.of(2026, 12, 15, 8, 0)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,8 +139,8 @@ fun ServiceBookingScreen(
 
     val savedRecipients = RecipientDirectoryStore.recipients
     val availableCaregivers = CaregiverDirectoryStore.caregivers
-    val orderedCaregivers = remember(category.name, availableCaregivers.size) {
-        suggestedCaregiversForService(category.name, availableCaregivers.toList())
+    val serviceCaregivers = remember(category.name, availableCaregivers.size) {
+        filterCaregiversStrictlyForService(category.name, availableCaregivers.toList())
     }
 
     LaunchedEffect(Unit) {
@@ -84,10 +158,26 @@ fun ServiceBookingScreen(
 
     var address by remember { mutableStateOf("") }
     var startDateTime by remember { mutableStateOf("2026-12-15 08:00") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var pendingPickedDate by remember { mutableStateOf(LocalDate.of(2026, 12, 15)) }
     var note by remember { mutableStateOf("") }
 
-    var selectedCaregiver by remember { mutableStateOf<CaregiverOption?>(null) }
+    var selectedCaregiver by remember(category.name) { mutableStateOf<CaregiverOption?>(null) }
+    var caregiverQuery by remember(category.name) { mutableStateOf("") }
     var caregiverDropdownExpanded by remember { mutableStateOf(false) }
+    val caregiverSearchFocus = remember { FocusRequester() }
+
+    val filteredCaregivers = remember(serviceCaregivers, caregiverQuery) {
+        val q = caregiverQuery.normalizedCaregiverKey()
+        if (q.isBlank()) {
+            serviceCaregivers
+        } else {
+            serviceCaregivers.filter { option ->
+                option.fullName.normalizedCaregiverKey().contains(q)
+            }
+        }
+    }
 
     var selectedPaymentMethod by remember { mutableStateOf(PaymentMethod.CASH) }
 
@@ -101,10 +191,117 @@ fun ServiceBookingScreen(
         }
     }
 
+    LaunchedEffect(caregiverDropdownExpanded) {
+        if (caregiverDropdownExpanded) {
+            caregiverSearchFocus.requestFocus()
+        }
+    }
+
+    if (showDatePicker) {
+        val initialDate = parseStartDateTimeOrDefault(startDateTime).toLocalDate()
+        val initialMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            pendingPickedDate = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                        }
+                        showDatePicker = false
+                        showTimePicker = true
+                    }
+                ) {
+                    Text("Tiếp")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Hủy")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val initialTime = parseStartDateTimeOrDefault(startDateTime).toLocalTime()
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+            is24Hour = true
+        )
+
+        Dialog(onDismissRequest = { showTimePicker = false }) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Chọn giờ chăm sóc",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TimePicker(state = timePickerState)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showTimePicker = false }) {
+                            Text("Hủy")
+                        }
+                        TextButton(
+                            onClick = {
+                                val pickedTime = LocalTime.of(
+                                    timePickerState.hour,
+                                    timePickerState.minute
+                                )
+                                startDateTime = LocalDateTime.of(pendingPickedDate, pickedTime)
+                                    .format(DATE_TIME_FORMATTER)
+                                errorMessage = null
+                                createdDraft = null
+                                showTimePicker = false
+                            }
+                        ) {
+                            Text("Xác nhận")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val effectiveRecipientName = if (useNewRecipient) {
         newRecipientName.trim()
     } else {
         selectedRecipient?.fullName.orEmpty()
+    }
+
+    val trimmedCaregiverQuery = caregiverQuery.trim()
+    val effectiveCaregiverOption: CaregiverOption? = when {
+        selectedCaregiver != null -> selectedCaregiver
+        trimmedCaregiverQuery.isNotEmpty() &&
+                !trimmedCaregiverQuery.equals("Tự động ghép người chăm sóc phù hợp", ignoreCase = true) -> {
+            CaregiverOption(
+                id = "custom-${trimmedCaregiverQuery.normalizedCaregiverKey().replace(' ', '-')}",
+                fullName = trimmedCaregiverQuery,
+                phone = null,
+                specialty = category.name,
+                isCustom = true
+            )
+        }
+        else -> null
     }
 
     val estimatedCost = remember(selectedOption, selectedSlot) {
@@ -303,7 +500,7 @@ fun ServiceBookingScreen(
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = recipientDropdownExpanded)
                         },
                         modifier = Modifier
-                            .menuAnchor()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
                     ExposedDropdownMenu(
@@ -321,22 +518,7 @@ fun ServiceBookingScreen(
                         } else {
                             savedRecipients.forEach { item ->
                                 DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(item.fullName, fontWeight = FontWeight.Medium)
-                                            val meta = listOfNotNull(
-                                                item.phone,
-                                                if (item.isCustom) "Đã lưu mới" else "Từ hệ thống"
-                                            ).joinToString(" • ")
-                                            if (meta.isNotBlank()) {
-                                                Text(
-                                                    text = meta,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    },
+                                    text = { Text(item.fullName, fontWeight = FontWeight.Medium) },
                                     onClick = {
                                         selectedRecipient = item
                                         errorMessage = null
@@ -378,6 +560,14 @@ fun ServiceBookingScreen(
                     errorMessage = null
                 },
                 label = { Text("Ngày & giờ bắt đầu *") },
+                trailingIcon = {
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Chọn ngày & giờ chăm sóc"
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -402,55 +592,71 @@ fun ServiceBookingScreen(
                 onExpandedChange = { caregiverDropdownExpanded = !caregiverDropdownExpanded }
             ) {
                 OutlinedTextField(
-                    value = selectedCaregiver?.let {
-                        val phonePart = it.phone?.takeIf(String::isNotBlank)?.let { p -> " ($p)" }.orEmpty()
-                        "${it.fullName}$phonePart"
-                    } ?: "Tự động ghép người chăm sóc phù hợp",
+                    value = selectedCaregiver?.fullName
+                        ?: trimmedCaregiverQuery.ifBlank { "Tự động ghép người chăm sóc phù hợp" },
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Chọn từ danh sách có sẵn") },
+                    label = { Text("Chọn hoặc tìm người chăm sóc") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = caregiverDropdownExpanded)
                     },
                     modifier = Modifier
-                        .menuAnchor()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         .fillMaxWidth()
                 )
                 ExposedDropdownMenu(
                     expanded = caregiverDropdownExpanded,
                     onDismissRequest = { caregiverDropdownExpanded = false }
                 ) {
+                    OutlinedTextField(
+                        value = caregiverQuery,
+                        onValueChange = { query ->
+                            caregiverQuery = query
+                            selectedCaregiver = null
+                        },
+                        placeholder = { Text("Gõ tên để lọc...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .focusRequester(caregiverSearchFocus)
+                    )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Tự động ghép người chăm sóc phù hợp") },
                         onClick = {
                             selectedCaregiver = null
+                            caregiverQuery = ""
                             caregiverDropdownExpanded = false
                         }
                     )
-                    orderedCaregivers.forEach { caregiver ->
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(caregiver.fullName, fontWeight = FontWeight.Medium)
-                                    val meta = listOfNotNull(
-                                        caregiver.specialty,
-                                        caregiver.phone,
-                                        if (caregiver.isCustom) "Đã lưu mới" else null
-                                    ).joinToString(" • ")
-                                    if (meta.isNotBlank()) {
-                                        Text(
-                                            text = meta,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                    if (filteredCaregivers.isEmpty()) {
+                        if (trimmedCaregiverQuery.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Dùng tên: \"$trimmedCaregiverQuery\"") },
+                                onClick = {
+                                    selectedCaregiver = null
+                                    caregiverDropdownExpanded = false
                                 }
-                            },
-                            onClick = {
-                                selectedCaregiver = caregiver
-                                caregiverDropdownExpanded = false
-                            }
-                        )
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Không có người chăm sóc phù hợp") },
+                                enabled = false,
+                                onClick = {}
+                            )
+                        }
+                    } else {
+                        filteredCaregivers.forEach { caregiver ->
+                            DropdownMenuItem(
+                                text = { Text(caregiver.fullName, fontWeight = FontWeight.Medium) },
+                                onClick = {
+                                    selectedCaregiver = caregiver
+                                    caregiverQuery = caregiver.fullName
+                                    caregiverDropdownExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -604,6 +810,8 @@ fun ServiceBookingScreen(
                             it.fullName.equals(effectiveRecipientName, ignoreCase = true)
                         }
 
+                        val isCustomCaregiver = selectedCaregiver == null && effectiveCaregiverOption != null
+
                         val baseDraft = ServiceBookingDraft(
                             serviceName = category.name,
                             optionTitle = selectedOption.title,
@@ -617,10 +825,10 @@ fun ServiceBookingScreen(
                             paymentMethod = selectedPaymentMethod.apiValue,
                             isNewRecipient = isNewRecipientFlag,
                             caregiverId = selectedCaregiver?.id,
-                            caregiverName = selectedCaregiver?.fullName,
+                            caregiverName = effectiveCaregiverOption?.fullName,
                             caregiverPhone = selectedCaregiver?.phone,
-                            caregiverSpecialty = selectedCaregiver?.specialty,
-                            isNewCaregiver = false,
+                            caregiverSpecialty = effectiveCaregiverOption?.specialty,
+                            isNewCaregiver = isCustomCaregiver,
                             dispatchStatus = "SEARCHING_CAREGIVER"
                         )
 
@@ -629,7 +837,7 @@ fun ServiceBookingScreen(
                             val result = submitBookingAndFindCaregiver(
                                 draft = baseDraft,
                                 paymentMethod = selectedPaymentMethod,
-                                selectedCaregiver = selectedCaregiver
+                                selectedCaregiver = effectiveCaregiverOption
                             )
                             isSubmitting = false
                             result

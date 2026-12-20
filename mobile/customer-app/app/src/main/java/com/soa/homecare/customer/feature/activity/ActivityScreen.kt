@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Refresh
@@ -51,6 +52,9 @@ import com.soa.homecare.customer.core.ui.components.CustomerTab
 import com.soa.homecare.customer.feature.booking.formatVnd
 import kotlinx.coroutines.launch
 
+private fun List<ActivityBookingItem>.sortedNewestFirst(): List<ActivityBookingItem> =
+    sortedByDescending { it.id.toLongOrNull() ?: 0L }
+
 @Composable
 fun ActivityScreen(
     items: List<ActivityBookingItem>,
@@ -59,17 +63,20 @@ fun ActivityScreen(
     onCreateNewBooking: () -> Unit,
     onNavigateBack: () -> Unit,
     userId: Long = 1L,
-    onRemoteItemsSynced: (List<ActivityBookingItem>) -> Unit = {}
+    onRemoteItemsSynced: (List<ActivityBookingItem>) -> Unit = {},
+    onOpenBookingMessages: (String) -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val sortedInitial = remember(items) { items.sortedNewestFirst() }
 
     var selectedFilter by remember { mutableStateOf(ActivityFilter.ALL) }
+    var hasSyncedRemote by remember { mutableStateOf(false) }
     var uiState by remember {
         mutableStateOf<ActivityUiState>(
-            if (items.isEmpty()) {
+            if (sortedInitial.isEmpty()) {
                 ActivityUiState.Loading
             } else {
-                ActivityUiState.Success(items = items)
+                ActivityUiState.Success(items = sortedInitial)
             }
         )
     }
@@ -78,8 +85,8 @@ fun ActivityScreen(
         coroutineScope.launch {
             val currentList = when (val state = uiState) {
                 is ActivityUiState.Success -> state.items
-                is ActivityUiState.Error -> state.cachedItems.ifEmpty { items }
-                ActivityUiState.Loading -> items
+                is ActivityUiState.Error -> state.cachedItems.ifEmpty { sortedInitial }
+                ActivityUiState.Loading -> sortedInitial
             }
 
             uiState = if (showBlockingLoading && currentList.isEmpty()) {
@@ -100,16 +107,18 @@ fun ActivityScreen(
 
             result
                 .onSuccess { syncedItems ->
-                    onRemoteItemsSynced(syncedItems)
+                    val ordered = syncedItems.sortedNewestFirst()
+                    hasSyncedRemote = true
+                    onRemoteItemsSynced(ordered)
                     uiState = ActivityUiState.Success(
-                        items = syncedItems,
+                        items = ordered,
                         selectedFilter = selectedFilter,
                         isSyncingRemote = false,
                         syncNotice = null
                     )
                 }
                 .onFailure { err ->
-                    val fallback = currentList.ifEmpty { items }
+                    val fallback = currentList.ifEmpty { sortedInitial }.sortedNewestFirst()
                     uiState = if (fallback.isNotEmpty()) {
                         ActivityUiState.Success(
                             items = fallback,
@@ -128,22 +137,24 @@ fun ActivityScreen(
     }
 
     LaunchedEffect(userId) {
-        syncFromXampp(showBlockingLoading = items.isEmpty())
+        hasSyncedRemote = false
+        syncFromXampp(showBlockingLoading = sortedInitial.isEmpty())
     }
 
-    LaunchedEffect(items) {
+    LaunchedEffect(sortedInitial) {
+        if (hasSyncedRemote || sortedInitial.isEmpty()) return@LaunchedEffect
         val state = uiState
-        if (state is ActivityUiState.Success && !state.isSyncingRemote && items.isNotEmpty()) {
-            uiState = state.copy(items = items)
-        } else if (state is ActivityUiState.Loading && items.isNotEmpty()) {
-            uiState = ActivityUiState.Success(items = items, selectedFilter = selectedFilter)
+        if (state is ActivityUiState.Success && !state.isSyncingRemote) {
+            uiState = state.copy(items = sortedInitial)
+        } else if (state is ActivityUiState.Loading) {
+            uiState = ActivityUiState.Success(items = sortedInitial, selectedFilter = selectedFilter)
         }
     }
 
     val activeSourceItems = when (val state = uiState) {
         is ActivityUiState.Success -> state.items
         is ActivityUiState.Error -> state.cachedItems
-        ActivityUiState.Loading -> items
+        ActivityUiState.Loading -> sortedInitial
     }
 
     val filteredItems = remember(activeSourceItems, selectedFilter) {
@@ -327,7 +338,8 @@ fun ActivityScreen(
                         filteredItems.forEach { item ->
                             ActivityItemCard(
                                 item = item,
-                                onPayClick = { onPayItem(item) }
+                                onPayClick = { onPayItem(item) },
+                                onSupportClick = { onOpenBookingMessages(item.id) }
                             )
                         }
                     }
@@ -357,7 +369,8 @@ fun ActivityScreen(
 @Composable
 private fun ActivityItemCard(
     item: ActivityBookingItem,
-    onPayClick: () -> Unit
+    onPayClick: () -> Unit,
+    onSupportClick: () -> Unit
 ) {
     val canPay = item.stage == BookingLifecycleStage.BEFORE_BOOKING && !item.isPaidForHistory
 
@@ -390,7 +403,7 @@ private fun ActivityItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = item.serviceName,
+                    text = "#${item.id} • ${item.serviceName}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -478,20 +491,40 @@ private fun ActivityItemCard(
                 )
             }
 
-            if (canPay) {
-                Button(
-                    onClick = onPayClick,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onSupportClick,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .height(42.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Payments,
-                        contentDescription = "Thanh toán",
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.AutoMirrored.Filled.Chat,
+                        contentDescription = "Hỗ trợ đơn",
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Thanh toán")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Hỗ trợ đơn")
+                }
+
+                if (canPay) {
+                    Button(
+                        onClick = onPayClick,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Payments,
+                            contentDescription = "Thanh toán",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Thanh toán")
+                    }
                 }
             }
         }

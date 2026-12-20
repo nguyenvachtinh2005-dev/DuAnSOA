@@ -61,6 +61,9 @@ private data class PendingPaymentTarget(
     val fromDraft: ServiceBookingDraft? = null
 )
 
+private fun List<ActivityBookingItem>.sortedNewestFirst(): List<ActivityBookingItem> =
+    sortedByDescending { it.id.trim().toLongOrNull() ?: 0L }
+
 private fun ServiceBookingDraft.resolveLocalBookingId(): Long? {
     val candidates = listOf(dispatchStatus, note, status)
     for (raw in candidates) {
@@ -116,7 +119,7 @@ fun PaymentScreen(
     var pendingBookings by remember { mutableStateOf<List<ActivityBookingItem>>(emptyList()) }
     var selectedTarget by remember { mutableStateOf(booking?.toPendingTarget()) }
 
-    var paidHistory by remember { mutableStateOf(fallbackPaidItems.paidBookingHistory()) }
+    var paidHistory by remember { mutableStateOf(fallbackPaidItems.paidBookingHistory().sortedNewestFirst()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
     var historyNotice by remember { mutableStateOf<String?>(null) }
 
@@ -127,10 +130,18 @@ fun PaymentScreen(
 
             val allBookingsResult = fetchActivityBookingsFromXampp(userId = userId)
             allBookingsResult.onSuccess { allItems ->
-                val unpaid = allItems.filter { !it.isPaidForHistory }
+                val unpaid = allItems
+                    .filter { !it.isPaidForHistory }
+                    .sortedNewestFirst()
                 pendingBookings = unpaid
-                if (selectedTarget == null && unpaid.isNotEmpty()) {
-                    selectedTarget = unpaid.first().toPendingTarget()
+
+                val currentSelectedId = selectedTarget?.bookingId
+                selectedTarget = when {
+                    currentSelectedId != null && unpaid.any { it.id.toLongOrNull() == currentSelectedId } ->
+                        selectedTarget
+                    booking != null -> booking.toPendingTarget()
+                    unpaid.isNotEmpty() -> unpaid.first().toPendingTarget()
+                    else -> null
                 }
             }
 
@@ -140,10 +151,12 @@ fun PaymentScreen(
             )
             historyResult
                 .onSuccess { items ->
-                    paidHistory = items.paidBookingHistory()
+                    paidHistory = items.paidBookingHistory().sortedNewestFirst()
                 }
                 .onFailure { err ->
-                    paidHistory = (paidHistory.ifEmpty { fallbackPaidItems }).paidBookingHistory()
+                    paidHistory = (paidHistory.ifEmpty { fallbackPaidItems })
+                        .paidBookingHistory()
+                        .sortedNewestFirst()
                     historyNotice = "Không tải được lịch sử thanh toán (${err.message ?: "lỗi mạng"})."
                 }
             isLoadingHistory = false
@@ -235,7 +248,8 @@ fun PaymentScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Xác nhận thanh toán đơn hiện tại",
+                            text = activeTarget.bookingId?.let { "Xác nhận thanh toán đơn #$it" }
+                                ?: "Xác nhận thanh toán đơn hiện tại",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )

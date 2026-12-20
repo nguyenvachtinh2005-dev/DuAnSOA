@@ -31,13 +31,15 @@ import com.soa.homecare.customer.feature.messages.MessageScreen
 import com.soa.homecare.customer.feature.payment.PaymentScreen
 import com.soa.homecare.customer.feature.profile.data.remote.ProfileApiService
 import com.soa.homecare.customer.feature.profile.data.repository.ProfileRepository
-import com.soa.homecare.customer.feature.profile.ui.EditProfileScreen
+import com.soa.homecare.customer.feature.profile.ui.ProfileOverviewScreen
 import com.soa.homecare.customer.feature.profile.ui.ProfileViewModel
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 private const val ACTIVITY_ROUTE = "activity"
 private const val MESSAGES_ROUTE = "messages"
+private const val SUPPORT_BOOKING_ARG = "bookingId"
+private const val MESSAGES_WITH_BOOKING_ROUTE = "$MESSAGES_ROUTE?$SUPPORT_BOOKING_ARG={$SUPPORT_BOOKING_ARG}"
 
 @Composable
 fun AppNavHost(
@@ -46,34 +48,49 @@ fun AppNavHost(
     startDestination: String = AppRoutes.HOME
 ) {
     var pendingBooking by remember { mutableStateOf<ServiceBookingDraft?>(null) }
+    var selectedSupportBookingId by remember { mutableStateOf<String?>(null) }
     val activityItems = remember {
         mutableStateListOf<ActivityBookingItem>().apply {
             addAll(defaultActivityItems())
         }
     }
 
+    val navigateToMessages: (String?) -> Unit = { bookingId ->
+        val normalizedId = bookingId?.trim()?.takeIf { it.isNotEmpty() }
+        selectedSupportBookingId = normalizedId
+        val targetRoute = if (normalizedId != null) {
+            "$MESSAGES_ROUTE?$SUPPORT_BOOKING_ARG=${Uri.encode(normalizedId)}"
+        } else {
+            MESSAGES_ROUTE
+        }
+        navController.navigate(targetRoute) {
+            launchSingleTop = true
+        }
+    }
+
     val handleTabSelected: (CustomerTab) -> Unit = { tab ->
         when (tab) {
             CustomerTab.HOME -> {
+                selectedSupportBookingId = null
                 navController.navigate(AppRoutes.HOME) {
                     popUpTo(AppRoutes.HOME) { inclusive = false }
                     launchSingleTop = true
                 }
             }
             CustomerTab.PAYMENT -> {
+                selectedSupportBookingId = null
                 navController.navigate(AppRoutes.PAYMENT) {
                     launchSingleTop = true
                 }
             }
             CustomerTab.ACTIVITY -> {
+                selectedSupportBookingId = null
                 navController.navigate(ACTIVITY_ROUTE) {
                     launchSingleTop = true
                 }
             }
             CustomerTab.MESSAGES -> {
-                navController.navigate(MESSAGES_ROUTE) {
-                    launchSingleTop = true
-                }
+                navigateToMessages(null)
             }
         }
     }
@@ -128,23 +145,43 @@ fun AppNavHost(
                 },
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onOpenBookingMessages = { bookingId ->
+                    navigateToMessages(bookingId)
                 }
             )
         }
 
-        composable(MESSAGES_ROUTE) {
+        composable(
+            route = MESSAGES_WITH_BOOKING_ROUTE,
+            arguments = listOf(
+                navArgument(SUPPORT_BOOKING_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val routeBookingId = backStackEntry.arguments
+                ?.getString(SUPPORT_BOOKING_ARG)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: selectedSupportBookingId
+
             MessageScreen(
                 onTabSelected = handleTabSelected,
                 onProfileClick = {
                     navController.navigate(AppRoutes.PROFILE)
                 },
                 onNavigateHome = {
+                    selectedSupportBookingId = null
                     navController.navigate(AppRoutes.HOME) {
                         popUpTo(AppRoutes.HOME) { inclusive = false }
                         launchSingleTop = true
                     }
                 },
-                userId = 1L
+                userId = 1L,
+                initialBookingId = routeBookingId
             )
         }
 
@@ -159,12 +196,18 @@ fun AppNavHost(
                 ProfileViewModel(repository)
             }
 
-            EditProfileScreen(
+            ProfileOverviewScreen(
                 viewModel = profileViewModel,
                 currentTab = CustomerTab.HOME,
                 onTabSelected = handleTabSelected,
                 onNavigateBack = {
                     navController.popBackStack()
+                },
+                onNavigateHome = {
+                    navController.navigate(AppRoutes.HOME) {
+                        popUpTo(AppRoutes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
                 }
             )
         }

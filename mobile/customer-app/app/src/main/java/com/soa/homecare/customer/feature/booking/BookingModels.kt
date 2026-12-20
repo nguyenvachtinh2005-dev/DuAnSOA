@@ -81,10 +81,20 @@ data class RecipientItem(
     @SerializedName("id") val id: String,
     @SerializedName("full_name") val fullName: String,
     @SerializedName("phone") val phone: String? = null,
+    @SerializedName("relationship") val relationship: String? = null,
+    @SerializedName("medical_notes") val medicalNotes: String? = null,
     @SerializedName("address") val address: String? = null,
     @SerializedName("is_custom")
     @JsonAdapter(FlexBooleanDeserializer::class)
     val isCustom: Boolean = false
+)
+
+data class CreateRecipientRequest(
+    @SerializedName("customer_id") val customerId: Long,
+    @SerializedName("full_name") val fullName: String,
+    @SerializedName("relationship") val relationship: String? = null,
+    @SerializedName("emergency_contact_phone") val emergencyContactPhone: String? = null,
+    @SerializedName("medical_notes") val medicalNotes: String? = null
 )
 
 data class ProfileMeEnvelope(
@@ -146,6 +156,12 @@ interface BookingDispatchApiService {
         @Header("x-user-id") userId: Long = 1L
     ): List<RecipientItem>
 
+    @POST("api/care-recipients")
+    suspend fun createCareRecipient(
+        @Header("x-user-id") userId: Long = 1L,
+        @Body request: CreateRecipientRequest
+    ): RecipientItem
+
     @GET("api/caregivers")
     suspend fun getCaregivers(
         @Header("x-user-id") userId: Long = 1L
@@ -160,9 +176,9 @@ interface BookingDispatchApiService {
 
 object DefaultRecipients {
     val items: List<RecipientItem> = listOf(
-        RecipientItem("rec-profile-1", "Trần Trương Thạch", "0900000001", isCustom = false),
-        RecipientItem("rec-1", "Nguyễn Thị Mai", "0905111222", isCustom = false),
-        RecipientItem("rec-2", "Trần Văn Hùng", "0905333444", isCustom = false)
+        RecipientItem("rec-profile-1", "Trần Trương Thạch", "0900000001", "Người thân", isCustom = false),
+        RecipientItem("rec-1", "Nguyễn Thị Mai", "0905111222", "Bà ngoại", isCustom = false),
+        RecipientItem("rec-2", "Trần Văn Hùng", "0905333444", "Ông nội", isCustom = false)
     )
 }
 
@@ -196,6 +212,8 @@ object RecipientDirectoryStore {
         return if (idx >= 0) {
             val merged = recipients[idx].copy(
                 phone = normalized.phone ?: recipients[idx].phone,
+                relationship = normalized.relationship ?: recipients[idx].relationship,
+                medicalNotes = normalized.medicalNotes ?: recipients[idx].medicalNotes,
                 address = normalized.address ?: recipients[idx].address,
                 isCustom = recipients[idx].isCustom || normalized.isCustom
             )
@@ -222,6 +240,37 @@ object RecipientDirectoryStore {
                 isCustom = draft.isNewRecipient
             )
         )
+    }
+
+    suspend fun createRecipientOnServer(
+        userId: Long = 1L,
+        fullName: String,
+        phone: String = "",
+        relationship: String = "Người thân",
+        medicalNotes: String = ""
+    ): Result<RecipientItem> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanName = fullName.trim()
+            require(cleanName.isNotBlank()) { "Họ và tên người thân không được để trống" }
+
+            val api = createBookingDispatchApi()
+            val saved = api.createCareRecipient(
+                userId = userId,
+                request = CreateRecipientRequest(
+                    customerId = userId,
+                    fullName = cleanName,
+                    relationship = relationship.trim().ifBlank { "Người thân" },
+                    emergencyContactPhone = phone.trim().ifBlank { null },
+                    medicalNotes = medicalNotes.trim().ifBlank { null }
+                )
+            )
+
+            fetchRecipientsSafe(userId)
+
+            withContext(Dispatchers.Main) {
+                upsertRecipient(saved.copy(isCustom = false))
+            }
+        }
     }
 }
 
