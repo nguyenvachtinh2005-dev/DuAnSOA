@@ -1,6 +1,6 @@
 package com.soa.homecare.caregiver.navigation
 
-object CaregiverRoutes {
+object AppRoutes {
     const val LOGIN = "caregiver_login"
     const val REGISTER = "caregiver_register"
     const val ADD_CREDENTIAL = "caregiver_add_credential"

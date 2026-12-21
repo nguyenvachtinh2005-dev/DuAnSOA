@@ -16,13 +16,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.soa.homecare.caregiver.ui.theme.CaregiverDark
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimary
+import com.soa.homecare.caregiver.ui.theme.CaregiverTextSecondary
 
 @Composable
 internal fun CaregiverAuthActionBar(
     onAddCredentialClick: () -> Unit,
     onRegisterClick: () -> Unit,
     onCancelClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showAddCredentialButton: Boolean = true,
+    addCredentialLabel: String = "Thêm bằng"
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -32,18 +37,20 @@ internal fun CaregiverAuthActionBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedButton(
-                onClick = onAddCredentialClick,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Text(
-                    text = "Thêm bằng",
-                    fontWeight = FontWeight.SemiBold,
-                    color = CaregiverTealDark
-                )
+            if (showAddCredentialButton) {
+                OutlinedButton(
+                    onClick = onAddCredentialClick,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = addCredentialLabel,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CaregiverDark
+                    )
+                }
             }
 
             OutlinedButton(
@@ -56,7 +63,7 @@ internal fun CaregiverAuthActionBar(
                 Text(
                     text = "Huỷ",
                     fontWeight = FontWeight.SemiBold,
-                    color = CaregiverTextDark
+                    color = CaregiverTextSecondary
                 )
             }
         }
@@ -66,7 +73,7 @@ internal fun CaregiverAuthActionBar(
             shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(vertical = 13.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = CaregiverTeal,
+                containerColor = CaregiverPrimary,
                 contentColor = Color.White
             ),
             modifier = Modifier

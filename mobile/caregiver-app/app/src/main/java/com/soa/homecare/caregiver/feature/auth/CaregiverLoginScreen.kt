@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -18,10 +19,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.soa.homecare.caregiver.ui.theme.CaregiverDark
+import com.soa.homecare.caregiver.ui.theme.CaregiverDashboardTheme
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimary
+import com.soa.homecare.caregiver.ui.theme.CaregiverTextMuted
 
 @Composable
 fun CaregiverLoginScreen(
@@ -33,7 +39,9 @@ fun CaregiverLoginScreen(
     onRegisterClick: () -> Unit,
     onLoginSuccess: () -> Unit,
     onConsumeLoginSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onIdentifierFocusLost: () -> Unit = {},
+    onPasswordFocusLost: () -> Unit = {}
 ) {
     LaunchedEffect(uiState.isLoginSuccess) {
         if (uiState.isLoginSuccess) {
@@ -44,7 +52,7 @@ fun CaregiverLoginScreen(
 
     CaregiverAuthBackground {
         if (uiState.isLoading) {
-            CircularProgressIndicator(color = CaregiverTeal)
+            CircularProgressIndicator(color = CaregiverPrimary)
         } else {
             CaregiverAuthCard(modifier = modifier) {
                 CaregiverBrandHeader(
@@ -57,18 +65,24 @@ fun CaregiverLoginScreen(
                     label = "Email",
                     value = uiState.identifier,
                     placeholder = "Nhập địa chỉ email",
-                    onValueChange = onIdentifierChange
+                    onValueChange = onIdentifierChange,
+                    errorText = uiState.identifierError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    onFocusLost = onIdentifierFocusLost
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
                 CaregiverInputField(
                     label = "Mật khẩu",
                     value = uiState.password,
-                    placeholder = "Nhập mật khẩu",
+                    placeholder = "Nhập mật khẩu (tối thiểu 8 ký tự)",
                     onValueChange = onPasswordChange,
                     isPassword = true,
                     isPasswordVisible = uiState.isPasswordVisible,
-                    onTogglePassword = onTogglePasswordVisibility
+                    onTogglePassword = onTogglePasswordVisibility,
+                    errorText = uiState.passwordError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    onFocusLost = onPasswordFocusLost
                 )
 
                 if (uiState.errorMessage != null) {
@@ -88,7 +102,7 @@ fun CaregiverLoginScreen(
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(vertical = 13.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CaregiverTeal,
+                        containerColor = CaregiverPrimary,
                         contentColor = Color.White
                     ),
                     modifier = Modifier
@@ -110,7 +124,7 @@ fun CaregiverLoginScreen(
                     }
                     withStyle(
                         SpanStyle(
-                            color = CaregiverTealDark,
+                            color = CaregiverDark,
                             fontWeight = FontWeight.SemiBold
                         )
                     ) {
@@ -132,7 +146,7 @@ fun CaregiverLoginScreen(
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun CaregiverLoginScreenPreview() {
-    MaterialTheme {
+    CaregiverDashboardTheme {
         CaregiverLoginScreen(
             uiState = CaregiverLoginUiState(),
             onIdentifierChange = {},

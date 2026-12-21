@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -26,9 +27,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -36,21 +42,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-
-internal val CaregiverTeal = Color(0xFF0E7C66)
-internal val CaregiverTealDark = Color(0xFF095C4C)
-internal val CaregiverIndigo = Color(0xFF5C6BC0)
-internal val CaregiverMintBg = Color(0xFFE8F6F3)
-internal val CaregiverSkyBg = Color(0xFFEAF2FA)
-internal val CaregiverInputFill = Color(0xFFF8FAFC)
-internal val CaregiverInputBorder = Color(0xFFE2E8F0)
-internal val CaregiverTextDark = Color(0xFF1E293B)
-internal val CaregiverTextMuted = Color(0xFF64748B)
+import com.soa.homecare.caregiver.ui.theme.CaregiverBorder
+import com.soa.homecare.caregiver.ui.theme.CaregiverDark
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimary
+import com.soa.homecare.caregiver.ui.theme.CaregiverPrimarySoft
+import com.soa.homecare.caregiver.ui.theme.CaregiverSkySoft
+import com.soa.homecare.caregiver.ui.theme.CaregiverSurfaceVariant
+import com.soa.homecare.caregiver.ui.theme.CaregiverTextMuted
+import com.soa.homecare.caregiver.ui.theme.CaregiverTextSecondary
 
 @Composable
 internal fun CaregiverAuthBackground(content: @Composable () -> Unit) {
     val brush = Brush.linearGradient(
-        colors = listOf(CaregiverMintBg, Color(0xFFF6FBF9), CaregiverSkyBg)
+        colors = listOf(CaregiverPrimarySoft, Color(0xFFF6FBF9), CaregiverSkySoft)
     )
     Box(
         modifier = Modifier
@@ -73,9 +77,9 @@ internal fun CaregiverAuthCard(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))
+        border = BorderStroke(1.dp, CaregiverBorder)
     ) {
         Column(
             modifier = Modifier
@@ -95,7 +99,7 @@ internal fun CaregiverBrandHeader(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Brush.horizontalGradient(listOf(CaregiverTeal, CaregiverIndigo)))
+            .background(Brush.horizontalGradient(listOf(CaregiverPrimary, CaregiverDark)))
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -111,7 +115,7 @@ internal fun CaregiverBrandHeader(
         text = title,
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.Bold,
-        color = CaregiverTextDark,
+        color = CaregiverTextSecondary,
         textAlign = TextAlign.Center
     )
     Spacer(modifier = Modifier.height(6.dp))
@@ -134,8 +138,13 @@ internal fun CaregiverInputField(
     minLines: Int = 1,
     isPassword: Boolean = false,
     isPasswordVisible: Boolean = false,
-    onTogglePassword: (() -> Unit)? = null
+    onTogglePassword: (() -> Unit)? = null,
+    errorText: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onFocusLost: (() -> Unit)? = null
 ) {
+    var hadFocus by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -144,7 +153,7 @@ internal fun CaregiverInputField(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = CaregiverTextDark
+            color = CaregiverTextSecondary
         )
         OutlinedTextField(
             value = value,
@@ -154,6 +163,17 @@ internal fun CaregiverInputField(
             },
             singleLine = singleLine,
             minLines = minLines,
+            isError = errorText != null,
+            supportingText = errorText?.let { err ->
+                {
+                    Text(
+                        text = err,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            keyboardOptions = keyboardOptions,
             shape = RoundedCornerShape(10.dp),
             visualTransformation = if (isPassword && !isPasswordVisible) {
                 PasswordVisualTransformation()
@@ -178,15 +198,24 @@ internal fun CaregiverInputField(
                 null
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CaregiverInputFill,
-                unfocusedContainerColor = CaregiverInputFill,
-                focusedBorderColor = CaregiverTeal,
-                unfocusedBorderColor = CaregiverInputBorder,
-                focusedTextColor = CaregiverTextDark,
-                unfocusedTextColor = CaregiverTextDark,
-                cursorColor = CaregiverTeal
+                focusedContainerColor = CaregiverSurfaceVariant,
+                unfocusedContainerColor = CaregiverSurfaceVariant,
+                focusedBorderColor = CaregiverPrimary,
+                unfocusedBorderColor = CaregiverBorder,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                errorContainerColor = CaregiverSurfaceVariant,
+                focusedTextColor = CaregiverTextSecondary,
+                unfocusedTextColor = CaregiverTextSecondary,
+                cursorColor = CaregiverPrimary
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focusState ->
+                    if (hadFocus && !focusState.isFocused) {
+                        onFocusLost?.invoke()
+                    }
+                    hadFocus = focusState.isFocused
+                }
         )
     }
 }

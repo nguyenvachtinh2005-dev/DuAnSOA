@@ -17,6 +17,7 @@ object NetworkErrorMapper {
                 401 -> "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."
                 403 -> "Bạn không có quyền thực hiện thao tác này."
                 404 -> "Không tìm thấy tài nguyên yêu cầu."
+                409 -> "Thông tin (như email hoặc số CCCD) đã tồn tại trong hệ thống."
                 in 500..599 -> "Máy chủ đang gặp sự cố (${throwable.code()}). Vui lòng thử lại sau."
                 else -> "Yêu cầu thất bại với mã lỗi ${throwable.code()}."
             }

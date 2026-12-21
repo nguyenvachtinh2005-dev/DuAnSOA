@@ -6,10 +6,13 @@ data class LoginRequest(
 )
 
 data class CredentialUploadItem(
-    val title: String,           // Tên chứng chỉ / bằng cấp (VD: Điều dưỡng đa khoa, Chứng chỉ sơ cứu)
-    val issuer: String? = null,  // Nơi cấp / số hiệu (tùy chọn)
-    val year: String? = null,    // Năm cấp (tùy chọn)
-    val photoUriString: String   // URI ảnh chụp bắt buộc, gửi lên backend khi bấm Đăng ký
+    val title: String,
+    val documentType: String = "CERTIFICATE", // "DEGREE" | "CERTIFICATE"
+    val documentCode: String? = null,
+    val issuer: String? = null,
+    val issueDate: String? = null, // YYYY-MM-DD
+    val expiryDate: String? = null, // YYYY-MM-DD, bắt buộc null nếu là DEGREE
+    val photoUriString: String
 )
 
 data class RegisterCaregiverRequest(
@@ -20,7 +23,10 @@ data class RegisterCaregiverRequest(
     val gender: String?, // "MALE" | "FEMALE" | "OTHER" | null
     val experienceYears: Int = 0,
     val introduction: String?,
-    val credentials: List<CredentialUploadItem> = emptyList(), // Rỗng nếu không nhập, có thể nhiều phần tử
+    val idCardNumber: String, // Bắt buộc (map vào license_number)
+    val idCardFrontUri: String, // Bắt buộc
+    val idCardBackUri: String, // Bắt buộc
+    val credentials: List<CredentialUploadItem> = emptyList(),
     val password: String
 )
 
@@ -29,4 +35,26 @@ data class AuthSessionData(
     val role: String, // "CAREGIVER"
     val displayName: String,
     val accountStatus: String = "ACTIVE"
+)
+
+data class AuthUserDto(
+    val id: Long? = null,
+    val email: String? = null,
+    val role: String? = null,
+    val accountStatus: String? = null,
+    val fullName: String? = null
+)
+
+data class LoginDataDto(
+    val accessToken: String? = null,
+    val token: String? = null,
+    val role: String? = null,
+    val accountStatus: String? = null,
+    val user: AuthUserDto? = null
+)
+
+data class RegisterAccountRequest(
+    val email: String,
+    val password: String,
+    val role: String = "CAREGIVER"
 )

@@ -1,7 +1,9 @@
 package com.soa.homecare.caregiver.core.network
 
+import com.soa.homecare.caregiver.BuildConfig
+
 object ApiConfig {
-    const val BASE_URL = "http://10.0.2.2:3000/"
+    val BASE_URL: String = BuildConfig.API_BASE_URL
     const val CONNECT_TIMEOUT_SECONDS = 20L
     const val READ_TIMEOUT_SECONDS = 20L
     const val WRITE_TIMEOUT_SECONDS = 20L

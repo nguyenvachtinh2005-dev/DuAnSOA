@@ -5,6 +5,8 @@ data class CaregiverLoginUiState(
     val password: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
+    val identifierError: String? = null,
+    val passwordError: String? = null,
     val errorMessage: String? = null,
     val isLoginSuccess: Boolean = false
 )
