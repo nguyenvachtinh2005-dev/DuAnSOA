@@ -16,10 +16,16 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        // Sửa IP/port theo máy chạy API Gateway (nhớ giữ dấu '/' ở cuối cho Retrofit baseUrl)
+        buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.10:3000/\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.10:3000/\"")
+        }
         release {
             optimization {
                 enable = false
@@ -32,6 +38,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
