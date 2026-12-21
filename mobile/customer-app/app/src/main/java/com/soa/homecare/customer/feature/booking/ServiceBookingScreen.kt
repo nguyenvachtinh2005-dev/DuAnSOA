@@ -83,32 +83,58 @@ private fun String.normalizedCaregiverKey(): String = Normalizer
     .lowercase()
     .trim()
 
-private fun matchesCaregiverForService(caregiver: CaregiverOption, categoryName: String): Boolean {
+private fun keywordsForServiceCategory(categoryName: String): List<String> {
     val cat = categoryName.normalizedCaregiverKey()
-    if (cat.isBlank()) return true
+    if (cat.isBlank()) return emptyList()
 
-    val combined = "${caregiver.specialty.orEmpty()} ${caregiver.fullName}".normalizedCaregiverKey()
+    return when {
+        listOf("cao tuoi", "nguoi gia", "lao khoa", "alzheimer", "sa sut tri tue").any { cat.contains(it) } ->
+            listOf("cao tuoi", "nguoi gia", "lao khoa", "alzheimer")
 
-    val keywords = when {
-        cat.contains("cao " + "tuoi") -> listOf("cao " + "tuoi", "le thu " + "ha")
-        cat.contains("vat ly") || cat.contains("ph" + "cn") || cat.contains("phuc " + "hoi") ->
-            listOf("vat ly", "ph" + "cn", "phuc " + "hoi", "tran minh " + "khoa", "dang quoc " + "bao")
-        cat.contains("hoi " + "suc") || cat.contains("cap " + "cuu") ->
-            listOf("hoi " + "suc", "cap " + "cuu", "pham ngoc " + "mai")
-        cat.contains("dieu " + "duong") ->
-            listOf("dieu " + "duong", "tran truong " + "thach")
+        listOf("vat ly", "phcn", "phuc hoi", "tri lieu", "xoa bop", "tap van dong").any { cat.contains(it) } ->
+            listOf("vat ly", "phcn", "phuc hoi", "tri lieu", "xoa bop")
+
+        listOf("hoi suc", "cap cuu", "icu", "sinh hieu").any { cat.contains(it) } ->
+            listOf("hoi suc", "cap cuu", "icu")
+
+        listOf("dieu duong", "tiem", "truyen", "thay bang", "vet thuong", "catheter", "sonde").any { cat.contains(it) } ->
+            listOf("dieu duong", "y ta", "tiem", "truyen", "thay bang")
+
+        listOf("me va be", "so sinh", "hau san", "tam be", "nhi", "tre em").any { cat.contains(it) } ->
+            listOf("me va be", "so sinh", "hau san", "tam be", "nhi")
+
+        listOf("benh vien", "nuoi benh", "noi tru", "kham benh", "dua don").any { cat.contains(it) } ->
+            listOf("benh vien", "nuoi benh", "ho ly")
+
+        listOf("sau mo", "phau thuat", "hau phau").any { cat.contains(it) } ->
+            listOf("sau mo", "phau thuat", "hau phau")
+
+        listOf("xet nghiem", "lay mau", "huyet ap", "duong huyet").any { cat.contains(it) } ->
+            listOf("xet nghiem", "lay mau", "ky thuat vien xet nghiem")
+
+        listOf("ho hap", "hut dom", "oxy", "khi dung").any { cat.contains(it) } ->
+            listOf("ho hap", "hut dom", "oxy")
+
+        listOf("dinh duong", "an qua sonde", "giam nhe", "man tinh", "tai bien", "dot quy").any { cat.contains(it) } ->
+            listOf("dinh duong", "giam nhe", "tai bien", "dot quy")
+
         else -> listOf(cat)
     }
-    return keywords.any { combined.contains(it) }
+}
+
+private fun matchesCaregiverForService(caregiver: CaregiverOption, categoryName: String): Boolean {
+    val keywords = keywordsForServiceCategory(categoryName)
+    if (keywords.isEmpty()) return false
+    val spec = caregiver.specialty.orEmpty().normalizedCaregiverKey()
+    if (spec.isBlank()) return false
+    return keywords.any { spec.contains(it) }
 }
 
 private fun filterCaregiversStrictlyForService(
     categoryName: String,
     caregivers: List<CaregiverOption>
 ): List<CaregiverOption> {
-    val suggested = suggestedCaregiversForService(categoryName, caregivers)
-    val strict = suggested.filter { matchesCaregiverForService(it, categoryName) }
-    return strict.ifEmpty { suggested }
+    return caregivers.filter { matchesCaregiverForService(it, categoryName) }
 }
 
 private fun parseStartDateTimeOrDefault(raw: String): LocalDateTime {
@@ -743,7 +769,7 @@ fun ServiceBookingScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
@@ -753,116 +779,97 @@ fun ServiceBookingScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Người chăm sóc: ${draft.caregiverName ?: "Đang tự động ghép"} • Thanh toán: ${
-                                PaymentMethod.entries.find { it.apiValue == draft.paymentMethod }?.label ?: draft.paymentMethod
-                            }",
+                            text = "Người chăm sóc: ${draft.caregiverName ?: "Tự động ghép"} • Trạng thái: ${draft.status}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        if (draft.isNewRecipient) {
-                            Text(
-                                text = "Đã lưu ${draft.recipientName} vào danh sách người được chăm sóc.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
                         Button(
                             onClick = onNavigateToPayment,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Payments,
-                                contentDescription = "Thanh toán",
+                                contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Thanh toán")
+                            Text("Đi tới thanh toán")
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
-
-            if (createdDraft == null) {
-                Button(
-                    enabled = !isSubmitting,
-                    onClick = {
-                        when {
-                            effectiveRecipientName.isBlank() -> {
-                                errorMessage = "Vui lòng chọn hoặc nhập tên người được chăm sóc"
-                                return@Button
-                            }
-                            address.isBlank() -> {
-                                errorMessage = "Vui lòng nhập địa chỉ thực hiện dịch vụ"
-                                return@Button
-                            }
-                            startDateTime.isBlank() -> {
-                                errorMessage = "Vui lòng nhập ngày và giờ bắt đầu"
-                                return@Button
-                            }
-                        }
-
-                        errorMessage = null
-                        val isNewRecipientFlag = useNewRecipient || savedRecipients.none {
-                            it.fullName.equals(effectiveRecipientName, ignoreCase = true)
-                        }
-
-                        val isCustomCaregiver = selectedCaregiver == null && effectiveCaregiverOption != null
-
-                        val baseDraft = ServiceBookingDraft(
-                            serviceName = category.name,
-                            optionTitle = selectedOption.title,
-                            timeSlot = selectedSlot,
-                            recipientName = effectiveRecipientName,
-                            address = address.trim(),
-                            startDateTime = startDateTime.trim(),
-                            note = note.trim(),
-                            estimatedCost = estimatedCost,
-                            status = "Đang tìm người chăm sóc",
-                            paymentMethod = selectedPaymentMethod.apiValue,
-                            isNewRecipient = isNewRecipientFlag,
-                            caregiverId = selectedCaregiver?.id,
-                            caregiverName = effectiveCaregiverOption?.fullName,
-                            caregiverPhone = selectedCaregiver?.phone,
-                            caregiverSpecialty = effectiveCaregiverOption?.specialty,
-                            isNewCaregiver = isCustomCaregiver,
-                            dispatchStatus = "SEARCHING_CAREGIVER"
-                        )
-
-                        isSubmitting = true
-                        coroutineScope.launch {
-                            val result = submitBookingAndFindCaregiver(
-                                draft = baseDraft,
-                                paymentMethod = selectedPaymentMethod,
-                                selectedCaregiver = effectiveCaregiverOption
-                            )
-                            isSubmitting = false
-                            result
-                                .onSuccess { submittedDraft ->
-                                    RecipientDirectoryStore.commitFromDraft(submittedDraft)
-                                    createdDraft = submittedDraft
-                                    onBookedSuccess(submittedDraft)
-                                }
-                                .onFailure { err ->
-                                    errorMessage = err.message ?: "Không thể gửi yêu cầu đặt lịch"
-                                }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("Đặt lịch & tìm người chăm sóc")
+            Button(
+                enabled = !isSubmitting,
+                onClick = {
+                    if (effectiveRecipientName.isBlank()) {
+                        errorMessage = "Vui lòng chọn hoặc nhập tên người được chăm sóc."
+                        return@Button
                     }
+                    if (address.isBlank()) {
+                        errorMessage = "Vui lòng nhập địa chỉ thực hiện dịch vụ."
+                        return@Button
+                    }
+                    if (startDateTime.isBlank()) {
+                        errorMessage = "Vui lòng chọn ngày & giờ bắt đầu."
+                        return@Button
+                    }
+
+                    val draft = ServiceBookingDraft(
+                        serviceName = category.name,
+                        optionTitle = selectedOption.title,
+                        timeSlot = selectedSlot,
+                        recipientName = effectiveRecipientName,
+                        address = address.trim(),
+                        startDateTime = startDateTime.trim(),
+                        note = note.trim(),
+                        estimatedCost = estimatedCost,
+                        isNewRecipient = useNewRecipient,
+                        paymentMethod = selectedPaymentMethod.apiValue,
+                        caregiverId = effectiveCaregiverOption?.id,
+                        caregiverName = effectiveCaregiverOption?.fullName,
+                        caregiverPhone = effectiveCaregiverOption?.phone,
+                        caregiverSpecialty = effectiveCaregiverOption?.specialty,
+                        isNewCaregiver = effectiveCaregiverOption?.isCustom == true
+                    )
+
+                    coroutineScope.launch {
+                        isSubmitting = true
+                        errorMessage = null
+
+                        val result = submitBookingAndFindCaregiver(
+                            draft = draft,
+                            paymentMethod = selectedPaymentMethod,
+                            selectedCaregiver = effectiveCaregiverOption
+                        )
+                        isSubmitting = false
+                        result
+                            .onSuccess { updated ->
+                                if (useNewRecipient) {
+                                    RecipientDirectoryStore.commitFromDraft(updated)
+                                }
+                                createdDraft = updated
+                                onBookedSuccess(updated)
+                            }
+                            .onFailure { err ->
+                                errorMessage = "Không thể gửi yêu cầu: ${err.message ?: "lỗi mạng"}"
+                            }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Đang gửi yêu cầu...")
+                } else {
+                    Text("Đặt lịch & tìm người chăm sóc")
                 }
             }
 
@@ -870,14 +877,15 @@ fun ServiceBookingScreen(
                 onClick = onNavigateBack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(46.dp),
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Quay lại",
+                    contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text("Quay lại")
             }
         }
