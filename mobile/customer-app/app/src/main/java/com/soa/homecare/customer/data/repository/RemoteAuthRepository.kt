@@ -71,6 +71,8 @@ class RemoteAuthRepository(
             val session = body.data
                 ?: AuthSessionData(role = REQUIRED_ROLE, accountStatus = "ACTIVE")
 
+            saveSessionIfSupported(session, fallbackRole = REQUIRED_ROLE)
+
             val createdUserId = session.userId ?: session.user?.id
             if (createdUserId != null && createdUserId > 0) {
                 val profileRes = apiService.createProfile(
@@ -88,8 +90,6 @@ class RemoteAuthRepository(
                     )
                 }
             }
-
-            saveSessionIfSupported(session, fallbackRole = REQUIRED_ROLE)
             Result.success(session)
         } catch (e: HttpException) {
             Result.failure(Exception(parseHttpError(e)))
