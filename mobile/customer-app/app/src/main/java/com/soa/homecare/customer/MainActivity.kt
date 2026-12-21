@@ -16,6 +16,8 @@ import com.soa.homecare.customer.core.network.RetrofitProvider
 import com.soa.homecare.customer.core.session.SessionManager
 import com.soa.homecare.customer.core.session.TokenStorage
 import com.soa.homecare.customer.data.repository.RemoteAuthRepository
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import com.soa.homecare.customer.navigation.AppNavHost
 import com.soa.homecare.customer.ui.theme.CustomerappTheme
 
