@@ -1,3 +1,5 @@
+const fs = require('fs').promises;
+const path = require('path');
 const {
   CaregiverProfile,
   CaregiverDocument,
@@ -5,6 +7,8 @@ const {
   CaregiverServiceArea,
 } = require('../models');
 const { AppError } = require('../middleware/errorMiddleware');
+
+const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
 
 class CaregiverService {
   static async _getProfileOrFail(profileId) {
@@ -30,6 +34,43 @@ class CaregiverService {
     if (currentUser?.role === 'ADMIN') {
       throw new AppError(message, 403);
     }
+  }
+
+  static _normalizeNullableString(value) {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const trimmed = String(value).trim();
+    return trimmed === '' ? null : trimmed;
+  }
+
+  static async _removeLocalUploadIfExists(fileUrl) {
+    if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('/uploads/')) {
+      return;
+    }
+    const relativePath = fileUrl.replace(/^\/uploads\//, '');
+    const resolvedTarget = path.resolve(UPLOADS_ROOT, relativePath);
+    if (!resolvedTarget.startsWith(UPLOADS_ROOT + path.sep)) {
+      return;
+    }
+    try {
+      await fs.unlink(resolvedTarget);
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        console.warn('[CaregiverService] Không xóa được file upload:', resolvedTarget, err.message);
+      }
+    }
+  }
+
+  static buildUploadedFileMeta(file) {
+    if (!file) {
+      throw new AppError('Thiếu file ảnh (field: file)', 400);
+    }
+    return {
+      filename: file.filename,
+      url: `/uploads/caregivers/${file.filename}`,
+      size: file.size,
+      mimetype: file.mimetype,
+    };
   }
 
   static async listProfiles(query, currentUser) {
@@ -73,10 +114,12 @@ class CaregiverService {
 
     return CaregiverProfile.create({
       user_id: targetUserId,
-      introduction: data.introduction ?? null,
-      qualification: data.qualification ?? null,
+      introduction: this._normalizeNullableString(data.introduction) ?? null,
+      qualification: this._normalizeNullableString(data.qualification) ?? null,
       experience_years: data.experience_years ?? 0,
-      license_number: data.license_number ?? null,
+      license_number: this._normalizeNullableString(data.license_number) ?? null,
+      id_card_front_url: this._normalizeNullableString(data.id_card_front_url) ?? null,
+      id_card_back_url: this._normalizeNullableString(data.id_card_back_url) ?? null,
       verification_status: 'PENDING',
       rejection_reason: null,
       approved_by: null,
@@ -88,13 +131,11 @@ class CaregiverService {
     const normalized = {};
 
     if (data.introduction !== undefined) {
-      normalized.introduction =
-        data.introduction === null ? null : String(data.introduction).trim();
+      normalized.introduction = this._normalizeNullableString(data.introduction);
     }
 
     if (data.qualification !== undefined) {
-      normalized.qualification =
-        data.qualification === null ? null : String(data.qualification).trim();
+      normalized.qualification = this._normalizeNullableString(data.qualification);
     }
 
     if (data.experience_years !== undefined) {
@@ -110,8 +151,15 @@ class CaregiverService {
     }
 
     if (data.license_number !== undefined) {
-      normalized.license_number =
-        data.license_number === null ? null : String(data.license_number).trim();
+      normalized.license_number = this._normalizeNullableString(data.license_number);
+    }
+
+    if (data.id_card_front_url !== undefined) {
+      normalized.id_card_front_url = this._normalizeNullableString(data.id_card_front_url);
+    }
+
+    if (data.id_card_back_url !== undefined) {
+      normalized.id_card_back_url = this._normalizeNullableString(data.id_card_back_url);
     }
 
     return normalized;
@@ -130,17 +178,43 @@ class CaregiverService {
       payload.approved_at = null;
     }
 
-    return CaregiverProfile.updateById(profileId, payload);
+    const updated = await CaregiverProfile.updateById(profileId, payload);
+
+    if (
+      payload.id_card_front_url !== undefined &&
+      profile.id_card_front_url &&
+      profile.id_card_front_url !== payload.id_card_front_url
+    ) {
+      await this._removeLocalUploadIfExists(profile.id_card_front_url);
+    }
+
+    if (
+      payload.id_card_back_url !== undefined &&
+      profile.id_card_back_url &&
+      profile.id_card_back_url !== payload.id_card_back_url
+    ) {
+      await this._removeLocalUploadIfExists(profile.id_card_back_url);
+    }
+
+    return updated;
   }
 
   static async deleteProfile(profileId, currentUser) {
     const profile = await this._getProfileOrFail(profileId);
     this._assertOwnerOrAdmin(profile, currentUser);
 
+    const docs = await CaregiverDocument.findByCaregiverId(profileId);
     const deleted = await CaregiverProfile.deleteById(profileId);
     if (!deleted) {
       throw new AppError('Không thể xóa hồ sơ người chăm sóc', 400);
     }
+
+    await this._removeLocalUploadIfExists(profile.id_card_front_url);
+    await this._removeLocalUploadIfExists(profile.id_card_back_url);
+    for (const doc of docs) {
+      await this._removeLocalUploadIfExists(doc.document_url);
+    }
+
     return { deleted: true, id: profileId };
   }
 
@@ -171,9 +245,13 @@ class CaregiverService {
 
     return CaregiverDocument.create({
       caregiver_id: profileId,
-      document_type: data.document_type.trim(),
-      document_name: data.document_name.trim(),
-      document_url: data.document_url.trim(),
+      document_type: String(data.document_type).trim(),
+      document_code: this._normalizeNullableString(data.document_code) ?? null,
+      issuer: this._normalizeNullableString(data.issuer) ?? null,
+      issue_date: this._normalizeNullableString(data.issue_date) ?? null,
+      expiry_date: this._normalizeNullableString(data.expiry_date) ?? null,
+      document_name: String(data.document_name).trim(),
+      document_url: String(data.document_url).trim(),
       verification_status: 'PENDING',
       rejection_reason: null,
       verified_at: null,
@@ -206,6 +284,7 @@ class CaregiverService {
     this._assertOwnerOrAdmin(profile, currentUser);
 
     await CaregiverDocument.deleteById(docId);
+    await this._removeLocalUploadIfExists(doc.document_url);
     return { deleted: true, id: docId };
   }
 

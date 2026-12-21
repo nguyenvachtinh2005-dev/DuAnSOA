@@ -38,6 +38,8 @@ class CaregiverProfileModel {
       qualification = null,
       experience_years = 0,
       license_number = null,
+      id_card_front_url = null,
+      id_card_back_url = null,
       verification_status = 'PENDING',
       rejection_reason = null,
       approved_by = null,
@@ -47,15 +49,17 @@ class CaregiverProfileModel {
     const [result] = await db.execute(
       `INSERT INTO caregiver_profiles (
         user_id, introduction, qualification, experience_years,
-        license_number, verification_status, rejection_reason,
-        approved_by, approved_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        license_number, id_card_front_url, id_card_back_url,
+        verification_status, rejection_reason, approved_by, approved_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         user_id,
         introduction,
         qualification,
         experience_years,
         license_number,
+        id_card_front_url,
+        id_card_back_url,
         verification_status,
         rejection_reason,
         approved_by,
@@ -72,6 +76,8 @@ class CaregiverProfileModel {
       'qualification',
       'experience_years',
       'license_number',
+      'id_card_front_url',
+      'id_card_back_url',
       'verification_status',
       'rejection_reason',
       'approved_by',
@@ -82,7 +88,7 @@ class CaregiverProfileModel {
     const params = [];
 
     for (const field of allowedFields) {
-      if (data[field] !== undefined) {
+      if (Object.prototype.hasOwnProperty.call(data, field) && data[field] !== undefined) {
         updates.push(`${field} = ?`);
         params.push(data[field]);
       }

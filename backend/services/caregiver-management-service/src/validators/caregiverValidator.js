@@ -148,6 +148,20 @@ const validateAddArea = (req, res, next) => {
   }
   return next();
 };
+const isValidDateOnly = (val) => {
+  if (typeof val !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(val.trim())) return false;
+  const d = new Date(`${val.trim()}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === val.trim();
+};
+
+const validateProfileCardUrls = (body, errors) => {
+  for (const field of ['id_card_front_url', 'id_card_back_url']) {
+    const val = body[field];
+    if (val !== undefined && val !== null && typeof val !== 'string') {
+      errors.push(`${field} phải là chuỗi ký tự hoặc null`);
+    }
+  }
+};
 
 module.exports = {
   validateIdParam,
@@ -158,4 +172,6 @@ module.exports = {
   validateAddService,
   validateUpdateServicePrice,
   validateAddArea,
+  validateProfileCardUrls,
+  isValidDateOnly,
 };

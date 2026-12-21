@@ -11,6 +11,8 @@ const {
   validateUpdateServicePrice,
   validateAddArea,
 } = require('../validators/caregiverValidator');
+const { uploadCaregiverImage } = require('../middleware/uploadMiddleware');
+const { AppError } = require('../middleware/errorMiddleware');
 
 const router = express.Router();
 
@@ -70,6 +72,7 @@ router.delete(
   validateIdParam('docId'),
   CaregiverController.deleteDocument
 );
+router.post('/uploads', denyAdmin, uploadCaregiverImage, CaregiverController.uploadImage);
 
 // Dịch vụ của người chăm sóc
 router.get('/profiles/:id/services', validateIdParam('id'), CaregiverController.listServices);

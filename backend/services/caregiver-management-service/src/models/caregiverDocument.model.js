@@ -21,6 +21,10 @@ class CaregiverDocumentModel {
     const {
       caregiver_id,
       document_type,
+      document_code = null,
+      issuer = null,
+      issue_date = null,
+      expiry_date = null,
       document_name,
       document_url,
       verification_status = 'PENDING',
@@ -30,12 +34,17 @@ class CaregiverDocumentModel {
 
     const [result] = await db.execute(
       `INSERT INTO caregiver_documents (
-        caregiver_id, document_type, document_name, document_url,
+        caregiver_id, document_type, document_code, issuer,
+        issue_date, expiry_date, document_name, document_url,
         verification_status, rejection_reason, verified_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         caregiver_id,
         document_type,
+        document_code,
+        issuer,
+        issue_date,
+        expiry_date,
         document_name,
         document_url,
         verification_status,
@@ -50,6 +59,10 @@ class CaregiverDocumentModel {
   static async updateById(id, data) {
     const allowedFields = [
       'document_type',
+      'document_code',
+      'issuer',
+      'issue_date',
+      'expiry_date',
       'document_name',
       'document_url',
       'verification_status',
@@ -61,7 +74,7 @@ class CaregiverDocumentModel {
     const params = [];
 
     for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(data, field)) {
+      if (Object.prototype.hasOwnProperty.call(data, field) && data[field] !== undefined) {
         updates.push(`${field} = ?`);
         params.push(data[field]);
       }

@@ -16,6 +16,14 @@ const errorHandler = (err, req, res, next) => {
   let message = err.message || 'Lỗi máy chủ nội bộ';
   let details = err.details || null;
 
+  const multer = require('multer');
+  if (err instanceof multer.MulterError) {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'File vượt quá dung lượng tối đa cho phép (8MB)'
+      : `Lỗi tải file: ${err.message}`;
+  }
+
   // Xử lý lỗi đặc thù từ MySQL / mysql2
   if (err.code === 'ER_DUP_ENTRY') {
     statusCode = 409;

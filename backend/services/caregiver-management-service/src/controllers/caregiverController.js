@@ -1,6 +1,15 @@
 const CaregiverService = require('../services/caregiverService');
 
 class CaregiverController {
+  static async uploadImage(req, res, next) {
+    try {
+      const data = CaregiverService.buildUploadedFileMeta(req.file);
+      res.status(201).json({ success: true, message: 'Tải ảnh thành công', data });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async listProfiles(req, res, next) {
     try {
       const data = await CaregiverService.listProfiles(req.query, req.user);
