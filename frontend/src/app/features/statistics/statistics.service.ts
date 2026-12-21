@@ -65,121 +65,88 @@ export class StatisticsService {
 
     const warnings: string[] = [];
 
+    const customersRequest = this.http.get<any>(
+      `${this.authUrl}/admin/accounts?role=CUSTOMER`,
+      { headers }
+    ).pipe(
+      catchError(error => {
+        console.error('[STATISTICS] Customers API error:', error);
+        warnings.push('Không tải được dữ liệu khách hàng.');
+        return of({ success: false, data: [] });
+      })
+    );
+
+    const bookingsRequest = this.http.get<any>(
+      this.bookingUrl,
+      { headers }
+    ).pipe(
+      catchError(error => {
+        console.error('[STATISTICS] Bookings API error:', error);
+        warnings.push('Không tải được dữ liệu đơn đặt dịch vụ.');
+        return of({ success: false, data: [] });
+      })
+    );
+
+    const paymentsRequest = this.http.get<any>(
+      this.paymentUrl,
+      { headers }
+    ).pipe(
+      catchError(error => {
+        console.error('[STATISTICS] Payments API error:', error);
+        warnings.push(
+          'Không tải được dữ liệu thanh toán. Doanh thu chưa được cập nhật.'
+        );
+        return of({ success: false, data: [] });
+      })
+    );
+
+    // Ba API được gọi đồng thời.
+    // Mỗi API có xử lý lỗi riêng để không làm hỏng toàn bộ thống kê.
     return forkJoin({
-
-      // 1. Khách hàng
-      customers: this.http.get<any>(
-        `${this.authUrl}/admin/accounts?role=CUSTOMER`,
-        { headers }
-      ).pipe(
-        catchError(error => {
-          console.error('[STATISTICS] Customers API error:', error);
-          warnings.push('Không tải được dữ liệu khách hàng.');
-          return of({ success: false, data: [] });
-        })
-      ),
-
-      // 2. Đơn đặt dịch vụ
-      bookings: this.http.get<any>(
-        this.bookingUrl,
-        { headers }
-      ).pipe(
-        catchError(error => {
-          console.error('[STATISTICS] Bookings API error:', error);
-          warnings.push('Không tải được dữ liệu đơn đặt dịch vụ.');
-          return of({ success: false, data: [] });
-        })
-      ),
-
-      // 3. Thanh toán
-      payments: this.http.get<any>(
-        this.paymentUrl,
-        { headers }
-      ).pipe(
-        catchError(error => {
-          console.error('[STATISTICS] Payments API error:', error);
-
-          warnings.push(
-            'Không tải được dữ liệu thanh toán. Doanh thu chưa được cập nhật.'
-          );
-
-          return of({ success: false, data: [] });
-        })
-      )
-
+      customers: customersRequest,
+      bookings: bookingsRequest,
+      payments: paymentsRequest
     }).pipe(
-
       map(response => {
 
-        const customers =
-          this.extractArray(response.customers);
+        const customers = this.extractArray(response.customers);
+        const bookings = this.extractArray(response.bookings);
+        const payments = this.extractArray(response.payments);
 
-        const bookings =
-          this.extractArray(response.bookings);
-
-        const payments =
-          this.extractArray(response.payments);
-
-        // Lọc đơn hàng theo năm
         const yearlyBookings = bookings.filter(item => {
-
-          const date =
-            item.created_at ||
-            item.scheduled_start;
-
+          const date = item.created_at || item.scheduled_start;
           return this.getYear(date) === year;
         });
 
-        // Chỉ lấy giao dịch PAID trong năm được chọn
         const yearlyPayments = payments.filter(item => {
+          const status = this.normalize(item.payment_status);
+          const date = item.paid_at || item.created_at;
 
-          const status = this.normalize(
-            item.payment_status
-          );
-
-          const date =
-            item.paid_at ||
-            item.created_at;
-
-          return (
-            status === 'PAID' &&
-            this.getYear(date) === year
-          );
+          return status === 'PAID' && this.getYear(date) === year;
         });
 
-        // Tổng giá trị đơn hàng
         const totalBookingValue = yearlyBookings.reduce(
-          (sum, item) =>
-            sum + this.toNumber(item.total_amount),
+          (sum, item) => sum + this.toNumber(item.total_amount),
           0
         );
 
-        // Tổng doanh thu đã thanh toán
         const totalRevenue = yearlyPayments.reduce(
-          (sum, item) =>
-            sum + this.toNumber(item.amount),
+          (sum, item) => sum + this.toNumber(item.amount),
           0
         );
 
-        // Doanh thu từng tháng
         const revenueByMonth = Array.from(
           { length: 12 },
           (_, index) => {
-
             const month = index + 1;
 
             const total = yearlyPayments
               .filter(item => {
-
-                const date =
-                  item.paid_at ||
-                  item.created_at;
-
+                const date = item.paid_at || item.created_at;
                 return this.getMonth(date) === month;
               })
               .reduce(
-                (sum, item) =>
-                  sum + this.toNumber(item.amount),
+                (sum, item) => sum + this.toNumber(item.amount),
                 0
               );
 
@@ -187,19 +154,13 @@ export class StatisticsService {
           }
         );
 
-        // Số lượng đơn hàng từng tháng
         const bookingsByMonth = Array.from(
           { length: 12 },
           (_, index) => {
-
             const month = index + 1;
 
             const total = yearlyBookings.filter(item => {
-
-              const date =
-                item.created_at ||
-                item.scheduled_start;
-
+              const date = item.created_at || item.scheduled_start;
               return this.getMonth(date) === month;
             }).length;
 
@@ -207,14 +168,11 @@ export class StatisticsService {
           }
         );
 
-        // Thống kê trạng thái đơn hàng
         const statusCounts = new Map<string, number>();
 
         yearlyBookings.forEach(item => {
-
           const status = this.normalize(
-            item.booking_status ||
-            item.status
+            item.booking_status || item.status
           ) || 'UNKNOWN';
 
           statusCounts.set(
@@ -225,19 +183,13 @@ export class StatisticsService {
 
         const bookingStatuses = Array.from(
           statusCounts,
-          ([status, total]) => ({
-            status,
-            total
-          })
+          ([status, total]) => ({ status, total })
         );
 
         const countStatus = (...statuses: string[]) => {
-
           return yearlyBookings.filter(item => {
-
             const status = this.normalize(
-              item.booking_status ||
-              item.status
+              item.booking_status || item.status
             );
 
             return statuses.includes(status);
@@ -245,41 +197,29 @@ export class StatisticsService {
         };
 
         return {
-
           success: true,
           year,
 
           summary: {
-
             totalCustomers: customers.length,
-
-            // Caregiver Service chưa hoạt động
             totalCaregivers: 0,
             approvedCaregivers: 0,
-
             totalBookings: yearlyBookings.length,
 
             completedBookings: countStatus(
-              'COMPLETED',
-              'DONE',
-              'FINISHED'
+              'COMPLETED', 'DONE', 'FINISHED'
             ),
 
             pendingBookings: countStatus(
-              'PENDING',
-              'WAITING'
+              'PENDING', 'WAITING'
             ),
 
             cancelledBookings: countStatus(
-              'CANCELLED',
-              'CANCELED',
-              'REJECTED'
+              'CANCELLED', 'CANCELED', 'REJECTED'
             ),
 
             inProgressBookings: countStatus(
-              'IN_PROGRESS',
-              'IN PROGRESS',
-              'PROCESSING'
+              'IN_PROGRESS', 'IN PROGRESS', 'PROCESSING'
             ),
 
             totalBookingValue,
@@ -289,61 +229,36 @@ export class StatisticsService {
           revenueByMonth,
           bookingsByMonth,
           bookingStatuses,
-
           dataWarnings: [...warnings]
         };
       })
     );
   }
 
-  // Tách dữ liệu từ response API
   private extractArray(response: any): any[] {
-
-    if (Array.isArray(response)) {
-      return response;
-    }
-
-    if (Array.isArray(response?.data)) {
-      return response.data;
-    }
-
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.data)) return response.data;
     if (Array.isArray(response?.data?.data)) {
       return response.data.data;
     }
-
     return [];
   }
 
-  // Chuẩn hóa trạng thái
   private normalize(value: any): string {
-
-    return String(value ?? '')
-      .trim()
-      .toUpperCase();
+    return String(value ?? '').trim().toUpperCase();
   }
 
-  // Chuyển tiền thành number
   private toNumber(value: any): number {
-
     const number = Number(value);
-
-    return Number.isFinite(number)
-      ? number
-      : 0;
+    return Number.isFinite(number) ? number : 0;
   }
 
-  // Đọc năm trực tiếp từ chuỗi ngày MySQL
   private getYear(value: any): number {
-
     if (!value) return 0;
 
     if (typeof value === 'string') {
-
       const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-      if (match) {
-        return Number(match[1]);
-      }
+      if (match) return Number(match[1]);
     }
 
     const date = new Date(value);
@@ -353,18 +268,12 @@ export class StatisticsService {
       : date.getFullYear();
   }
 
-  // Đọc tháng trực tiếp từ chuỗi ngày MySQL
   private getMonth(value: any): number {
-
     if (!value) return 0;
 
     if (typeof value === 'string') {
-
       const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-
-      if (match) {
-        return Number(match[2]);
-      }
+      if (match) return Number(match[2]);
     }
 
     const date = new Date(value);
