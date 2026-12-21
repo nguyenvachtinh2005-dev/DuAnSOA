@@ -1,6 +1,8 @@
 
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Subject } from 'rxjs';
+import { takeUntil, finalize } from 'rxjs/operators';
 
 import {
   StatisticsService,
@@ -14,7 +16,7 @@ import {
   templateUrl: './statistics.html',
   styleUrl: './statistics.scss'
 })
-export class StatisticsComponent implements OnInit {
+export class StatisticsComponent implements OnInit, OnDestroy {
 
   selectedYear = 2026;
   years = [2024, 2025, 2026];
@@ -24,6 +26,9 @@ export class StatisticsComponent implements OnInit {
 
   statisticsData: StatisticsOverview | null = null;
 
+  private destroy$ = new Subject<void>();
+  private requestId = 0;
+
   constructor(
     private statisticsService: StatisticsService
   ) {}
@@ -32,33 +37,58 @@ export class StatisticsComponent implements OnInit {
     this.loadStatistics();
   }
 
-  // Lấy dữ liệu thống kê từ Backend
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  // Tải dữ liệu thống kê theo năm đang chọn
   loadStatistics(): void {
+    const currentRequestId = ++this.requestId;
+    const year = this.selectedYear;
+
     this.loading = true;
     this.errorMessage = '';
 
-    this.statisticsService.getOverview(this.selectedYear).subscribe({
+    this.statisticsService.getOverview(year)
+      .pipe(
+        takeUntil(this.destroy$),
+        finalize(() => {
+          if (currentRequestId === this.requestId) {
+            this.loading = false;
+          }
+        })
+      )
+      .subscribe({
+        next: (response) => {
+          // Chỉ nhận kết quả của lần tải mới nhất
+          if (currentRequestId !== this.requestId) {
+            return;
+          }
 
-      next: (response) => {
-        this.statisticsData = response;
-        this.loading = false;
-      },
+          this.statisticsData = response;
+        },
 
-      error: (error) => {
-        console.error('Lỗi lấy dữ liệu thống kê:', error);
+        error: (error) => {
+          if (currentRequestId !== this.requestId) {
+            return;
+          }
 
-        this.errorMessage =
-          'Không thể tải dữ liệu thống kê. Vui lòng kiểm tra Backend và MySQL.';
+          console.error(
+            'Lỗi lấy dữ liệu thống kê:',
+            error
+          );
 
-        this.loading = false;
-      }
+          this.errorMessage =
+            'Không thể tải dữ liệu thống kê. Vui lòng kiểm tra kết nối.';
 
-    });
+          this.statisticsData = null;
+        }
+      });
   }
 
   // Thống kê tổng quan
   get summary() {
-
     const data = this.statisticsData?.summary;
 
     return [
@@ -92,7 +122,6 @@ export class StatisticsComponent implements OnInit {
 
   // Thống kê trạng thái lịch đặt
   get bookingStats() {
-
     const data = this.statisticsData?.summary;
 
     return [
@@ -121,7 +150,6 @@ export class StatisticsComponent implements OnInit {
 
   // Lấy số lượng booking theo trạng thái
   private getBookingStatus(status: string): number {
-
     return this.statisticsData?.bookingStatuses.find(
       item => item.status === status
     )?.total ?? 0;
@@ -136,27 +164,23 @@ export class StatisticsComponent implements OnInit {
 
   // Doanh thu từng tháng
   get revenueStats() {
-
     const monthlyRevenue =
       this.statisticsData?.revenueByMonth ?? [];
 
     return this.monthNames.map((month, index) => {
-
       const data = monthlyRevenue.find(
-        item => item.month === index + 1
+        item => Number(item.month) === index + 1
       );
 
       return {
         month,
-        value: (data?.total ?? 0) / 1000000
+        value: (Number(data?.total) || 0) / 1000000
       };
-
     });
   }
 
   // Tổng doanh thu năm (triệu đồng)
   getAnnualRevenue(): number {
-
     return this.revenueStats.reduce(
       (total, item) => total + item.value,
       0
@@ -165,9 +189,7 @@ export class StatisticsComponent implements OnInit {
 
   // Tính tỷ lệ tăng trưởng doanh thu MoM
   get revenueGrowth() {
-
     return this.revenueStats.map((item, index, arr) => {
-
       const previousRevenue = index > 0
         ? arr[index - 1].value
         : null;
@@ -181,13 +203,11 @@ export class StatisticsComponent implements OnInit {
         ...item,
         growth
       };
-
     });
   }
 
   // Doanh thu lớn nhất
   get maxRevenue(): number {
-
     return Math.max(
       ...this.revenueStats.map(item => item.value),
       1
@@ -196,7 +216,6 @@ export class StatisticsComponent implements OnInit {
 
   // Tọa độ đường tăng trưởng
   get revenueGrowthPoints() {
-
     const validData = this.revenueGrowth.filter(
       item => item.growth !== null
     );
@@ -214,7 +233,6 @@ export class StatisticsComponent implements OnInit {
     const range = maxGrowth - minGrowth || 1;
 
     return validData.map(item => {
-
       const index = this.revenueStats.findIndex(
         revenue => revenue.month === item.month
       );
@@ -230,13 +248,11 @@ export class StatisticsComponent implements OnInit {
         x,
         y
       };
-
     });
   }
 
   // Đường nối các điểm tăng trưởng
   get revenueGrowthLine(): string {
-
     return this.revenueGrowthPoints
       .map(point => `${point.x},${point.y}`)
       .join(' ');
@@ -244,11 +260,24 @@ export class StatisticsComponent implements OnInit {
 
   // Thay đổi năm thống kê
   onYearChange(event: Event): void {
+    const value = Number(
+      (event.target as HTMLSelectElement).value
+    );
 
-    const value = (event.target as HTMLSelectElement).value;
+    if (!this.years.includes(value)) {
+      return;
+    }
 
-    this.selectedYear = Number(value);
+    if (value === this.selectedYear) {
+      return;
+    }
 
+    this.selectedYear = value;
+
+    // Xóa dữ liệu năm cũ trong lúc tải năm mới
+    this.statisticsData = null;
+
+    // Tải ngay dữ liệu của năm vừa chọn
     this.loadStatistics();
   }
 }

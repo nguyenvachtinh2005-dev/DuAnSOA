@@ -23,7 +23,6 @@
   <div class="summary-grid">
 
     <div class="summary-card" *ngFor="let item of summary">
-
       <div class="summary-icon">
         {{ item.icon }}
       </div>
@@ -32,7 +31,6 @@
         <h3>{{ item.title }}</h3>
         <h2>{{ item.value }}</h2>
       </div>
-
     </div>
 
   </div>
@@ -60,12 +58,12 @@
         </div>
 
         <div class="stat-progress">
-
           <div
             class="stat-progress-bar"
-            [style.width.%]="totalBookings > 0 ? item.value / totalBookings * 100 : 0">
+            [style.width.%]="totalBookings > 0
+              ? item.value / totalBookings * 100
+              : 0">
           </div>
-
         </div>
 
       </div>
@@ -74,7 +72,7 @@
 
   </section>
 
-  <!-- Biểu đồ Combo Chart -->
+  <!-- Biểu đồ doanh thu và tăng trưởng -->
   <section class="chart-section">
 
     <div class="section-header chart-header">
@@ -97,9 +95,12 @@
         <select
           id="yearSelect"
           [value]="selectedYear"
-          (change)="onYearChange($event)">
+          (change)="onYearChange($event)"
+          [disabled]="loading">
 
-          <option *ngFor="let year of years" [value]="year">
+          <option
+            *ngFor="let year of years"
+            [value]="year">
             {{ year }}
           </option>
 
@@ -119,7 +120,16 @@
         </span>
 
         <strong class="year-revenue-value">
-          {{ getAnnualRevenue() | number:'1.0-0':'vi-VN' }} triệu đồng
+
+          <ng-container *ngIf="!loading; else loadingRevenue">
+            {{ getAnnualRevenue() | number:'1.0-0':'vi-VN' }}
+            triệu đồng
+          </ng-container>
+
+          <ng-template #loadingRevenue>
+            Đang cập nhật...
+          </ng-template>
+
         </strong>
 
       </div>
@@ -172,8 +182,13 @@
 
                 <div
                   class="combo-bar"
-                  [style.height.%]="item.value / maxRevenue * 85"
-                  [title]="item.month + ': ' + item.value + ' triệu đồng'">
+                  [style.height.%]="
+                    item.value / maxRevenue * 85
+                  "
+                  [title]="
+                    item.month + ': ' +
+                    item.value + ' triệu đồng'
+                  ">
                 </div>
 
               </div>
