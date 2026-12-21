@@ -1,4 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+
+import {
+  Component,
+  OnInit,
+  ChangeDetectorRef
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -45,22 +50,30 @@ export class Orders implements OnInit {
     'Đã hủy',
   ];
 
-  constructor(private ordersService: OrdersService) {}
+  constructor(
+    private ordersService: OrdersService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
+    // Tự động tải dữ liệu ngay khi vào trang
     this.loadOrders();
   }
 
   loadOrders(): void {
     this.loading = true;
     this.errorMessage = '';
+    this.cdr.detectChanges();
 
     this.ordersService.getBookings().subscribe({
       next: (data) => {
-        this.orders = data;
+        this.orders = [...data];
         this.loading = false;
 
         console.log('[ORDERS] Loaded bookings:', data);
+
+        // Cập nhật giao diện ngay khi nhận dữ liệu
+        this.cdr.detectChanges();
       },
       error: (error) => {
         this.loading = false;
@@ -69,6 +82,8 @@ export class Orders implements OnInit {
           'Không thể tải danh sách đơn hàng.';
 
         console.error('[ORDERS] Load error:', error);
+
+        this.cdr.detectChanges();
       }
     });
   }
@@ -155,6 +170,8 @@ export class Orders implements OnInit {
         this.successMessage = 'Cập nhật trạng thái thành công.';
 
         console.log('[ORDERS] Status updated:', response);
+
+        this.cdr.detectChanges();
       },
       error: (error) => {
         this.isUpdating = false;
@@ -166,6 +183,8 @@ export class Orders implements OnInit {
 
         console.error('[ORDERS] Update status error:', error);
         console.error('[ORDERS] API error response:', error.error);
+
+        this.cdr.detectChanges();
       }
     });
   }
