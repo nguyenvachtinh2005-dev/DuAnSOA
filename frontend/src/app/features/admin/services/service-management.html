@@ -1,0 +1,714 @@
+<div class="service-page">
+
+  <!-- HEADER -->
+  <div class="page-header">
+
+    <div>
+      <h1>Quản lý dịch vụ</h1>
+      <p>Quản lý thông tin và trạng thái dịch vụ chăm sóc</p>
+    </div>
+
+    <button
+      type="button"
+      class="primary-btn"
+      (click)="openAddForm()"
+      [disabled]="saving"
+    >
+      + Thêm dịch vụ
+    </button>
+
+  </div>
+
+  <!-- THỐNG KÊ -->
+  <div class="summary-grid">
+
+    <div class="summary-card">
+      <span>Tổng dịch vụ</span>
+      <strong>{{ services.length }}</strong>
+    </div>
+
+    <div class="summary-card">
+      <span>Đang hoạt động</span>
+      <strong class="green">{{ activeCount }}</strong>
+    </div>
+
+    <div class="summary-card">
+      <span>Ngừng hoạt động</span>
+      <strong class="red">{{ inactiveCount }}</strong>
+    </div>
+
+  </div>
+
+  <!-- DANH SÁCH DỊCH VỤ -->
+  <div class="content-card">
+
+    <div class="section-header">
+
+      <div>
+        <h2>Danh sách dịch vụ</h2>
+        <p>Chọn dịch vụ để xem thông tin và quản lý trạng thái</p>
+      </div>
+
+    </div>
+
+    <!-- TÌM KIẾM VÀ LỌC -->
+    <div class="filter-row">
+
+      <input
+        type="text"
+        [(ngModel)]="searchText"
+        (ngModelChange)="resetPage()"
+        placeholder="Tìm kiếm dịch vụ..."
+      />
+
+      <select
+        [(ngModel)]="selectedCategoryId"
+        (ngModelChange)="resetPage()"
+      >
+
+        <option [ngValue]="null">
+          Tất cả danh mục
+        </option>
+
+        <option
+          *ngFor="let category of categories"
+          [ngValue]="category.id"
+        >
+          {{ category.name }}
+        </option>
+
+      </select>
+
+    </div>
+
+    <!-- LOADING -->
+    <div *ngIf="loading" class="empty-state">
+
+      <div class="loading-spinner"></div>
+
+      Đang tải dữ liệu...
+
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-wrapper" *ngIf="!loading">
+
+      <table>
+
+        <thead>
+
+          <tr>
+            <th>STT</th>
+            <th>Tên dịch vụ</th>
+            <th>Danh mục</th>
+            <th>Mô tả</th>
+            <th>Giá/giờ</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+
+        </thead>
+
+        <tbody>
+
+          <tr
+            *ngFor="
+              let service of paginatedServices;
+              let i = index;
+              trackBy: trackByService
+            "
+          >
+
+            <td>{{ firstItem + i }}</td>
+
+            <td>
+              <strong>{{ service.name }}</strong>
+            </td>
+
+            <td>
+              {{ service.category_name || service.category_id }}
+            </td>
+
+            <td class="description">
+              {{ service.description || 'Chưa có mô tả' }}
+            </td>
+
+            <td class="price-cell">
+              {{ service.price_per_hour | number:'1.0-0' }}đ
+            </td>
+
+            <td>
+
+              <span
+                class="status"
+                [class.active]="service.service_status === 'ACTIVE'"
+                [class.inactive]="service.service_status === 'INACTIVE'"
+              >
+
+                {{
+                  service.service_status === 'ACTIVE'
+                    ? 'Đang hoạt động'
+                    : 'Ngừng hoạt động'
+                }}
+
+              </span>
+
+            </td>
+
+            <td>
+
+              <button
+                type="button"
+                class="detail-btn"
+                (click)="openDetail(service)"
+                [disabled]="saving"
+              >
+                Hiển thị gói
+              </button>
+
+            </td>
+
+          </tr>
+
+          <!-- KHÔNG CÓ DỮ LIỆU -->
+          <tr *ngIf="filteredServices.length === 0">
+
+            <td colspan="7" class="empty-state">
+              Không tìm thấy dịch vụ.
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    <!-- =====================================
+         PHÂN TRANG
+    ====================================== -->
+
+    <div
+      class="pagination-container"
+      *ngIf="!loading"
+    >
+
+      <div class="pagination-info">
+
+        Hiển thị
+        <strong>{{ firstItem }} - {{ lastItem }}</strong>
+        / {{ filteredServices.length }} dịch vụ
+
+      </div>
+
+      <div class="pagination-controls">
+
+        <!-- SỐ DÒNG MỖI TRANG -->
+        <div class="page-size">
+
+          <span>Số dòng:</span>
+
+          <select
+            [ngModel]="pageSize"
+            (ngModelChange)="changePageSize($event)"
+            aria-label="Số dịch vụ mỗi trang"
+          >
+
+            <option
+              *ngFor="let size of pageSizeOptions"
+              [ngValue]="size"
+            >
+              {{ size }}
+            </option>
+
+          </select>
+
+        </div>
+
+        <!-- NÚT CHUYỂN TRANG -->
+        <div class="pagination-buttons">
+
+          <button
+            type="button"
+            class="page-btn"
+            (click)="previousPage()"
+            [disabled]="pageNumber === 1"
+            title="Trang trước"
+            aria-label="Trang trước"
+          >
+            ‹
+          </button>
+
+          <button
+            type="button"
+            class="page-btn"
+            *ngFor="let page of pages"
+            [class.active]="page === pageNumber"
+            [attr.aria-current]="page === pageNumber ? 'page' : null"
+            (click)="goToPage(page)"
+          >
+            {{ page }}
+          </button>
+
+          <button
+            type="button"
+            class="page-btn"
+            (click)="nextPage()"
+            [disabled]="pageNumber === totalPages"
+            title="Trang sau"
+            aria-label="Trang sau"
+          >
+            ›
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ======================================
+     MODAL CHI TIẾT, THÊM, SỬA
+======================================= -->
+
+<div
+  class="modal-overlay"
+  *ngIf="showModal"
+  (click)="closeModal()"
+>
+
+  <div
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="service-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <!-- MODAL HEADER -->
+    <div class="modal-header">
+
+      <div>
+
+        <span class="eyebrow">
+          QUẢN LÝ DỊCH VỤ
+        </span>
+
+        <h2 id="service-modal-title">
+
+          {{
+            showDetail
+              ? selectedService?.name
+              : (isEditing
+                  ? 'Chỉnh sửa dịch vụ'
+                  : 'Thêm dịch vụ mới')
+          }}
+
+        </h2>
+
+      </div>
+
+      <button
+        type="button"
+        class="close-btn"
+        (click)="closeModal()"
+        [disabled]="saving"
+        aria-label="Đóng"
+      >
+        ✕
+      </button>
+
+    </div>
+
+    <!-- CHI TIẾT DỊCH VỤ -->
+    <div *ngIf="selectedService && showDetail">
+
+      <div class="detail-status">
+
+        <span
+          class="status"
+          [class.active]="selectedService.service_status === 'ACTIVE'"
+          [class.inactive]="selectedService.service_status === 'INACTIVE'"
+        >
+
+          {{
+            selectedService.service_status === 'ACTIVE'
+              ? 'Đang hoạt động'
+              : 'Ngừng hoạt động'
+          }}
+
+        </span>
+
+      </div>
+
+      <div class="detail-list">
+
+        <div class="detail-item">
+
+          <span>Tên dịch vụ</span>
+
+          <strong>
+            {{ selectedService.name }}
+          </strong>
+
+        </div>
+
+        <div class="detail-item">
+
+          <span>Danh mục</span>
+
+          <strong>
+            {{
+              selectedService.category_name ||
+              selectedService.category_id
+            }}
+          </strong>
+
+        </div>
+
+        <div class="detail-item">
+
+          <span>Mô tả</span>
+
+          <strong>
+            {{
+              selectedService.description ||
+              'Chưa có mô tả'
+            }}
+          </strong>
+
+        </div>
+
+        <div class="detail-item">
+
+          <span>Giá dịch vụ / giờ</span>
+
+          <strong>
+            {{ selectedService.price_per_hour | number:'1.0-0' }}
+            VNĐ
+          </strong>
+
+        </div>
+
+      </div>
+
+      <!-- BUTTON CHI TIẾT -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="openEditForm()"
+          [disabled]="saving"
+        >
+          Chỉnh sửa
+        </button>
+
+        <button
+          type="button"
+          class="warning-btn"
+          (click)="toggleStatus(selectedService)"
+          [disabled]="saving"
+        >
+
+          {{
+            selectedService.service_status === 'ACTIVE'
+              ? 'Ngừng hoạt động'
+              : 'Kích hoạt lại'
+          }}
+
+        </button>
+
+        <button
+          type="button"
+          class="danger-btn"
+          (click)="deleteService(selectedService)"
+          [disabled]="saving"
+        >
+          Xóa dịch vụ
+        </button>
+
+      </div>
+
+      <div *ngIf="saving" class="processing-text">
+        Đang xử lý yêu cầu...
+      </div>
+
+    </div>
+
+    <!-- FORM THÊM VÀ CHỈNH SỬA -->
+    <div *ngIf="!showDetail">
+
+      <!-- DANH MỤC -->
+      <div class="form-group">
+
+        <label>
+          Danh mục dịch vụ <span>*</span>
+        </label>
+
+        <select
+          [(ngModel)]="form.category_id"
+          [disabled]="saving"
+        >
+
+          <option [ngValue]="null">
+            -- Chọn danh mục --
+          </option>
+
+          <option
+            *ngFor="let category of categories"
+            [ngValue]="category.id"
+          >
+            {{ category.name }}
+          </option>
+
+        </select>
+
+      </div>
+
+      <!-- TÊN DỊCH VỤ -->
+      <div class="form-group">
+
+        <label>
+          Tên dịch vụ <span>*</span>
+        </label>
+
+        <input
+          type="text"
+          [(ngModel)]="form.name"
+          placeholder="Nhập tên dịch vụ"
+          [disabled]="saving"
+        />
+
+      </div>
+
+      <!-- MÔ TẢ -->
+      <div class="form-group">
+
+        <label>Mô tả</label>
+
+        <textarea
+          [(ngModel)]="form.description"
+          placeholder="Nhập mô tả dịch vụ"
+          [disabled]="saving"
+        ></textarea>
+
+      </div>
+
+      <!-- GIÁ DỊCH VỤ -->
+      <div class="form-group">
+
+        <label>
+          Giá dịch vụ / giờ (VNĐ) <span>*</span>
+        </label>
+
+        <input
+          type="number"
+          min="0"
+          [(ngModel)]="form.price_per_hour"
+          placeholder="Nhập giá dịch vụ"
+          [disabled]="saving"
+        />
+
+      </div>
+
+      <!-- FORM BUTTON -->
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="backToDetail()"
+          [disabled]="saving"
+        >
+          Quay lại
+        </button>
+
+        <button
+          type="button"
+          class="primary-btn"
+          (click)="saveService()"
+          [disabled]="saving"
+        >
+
+          {{
+            saving
+              ? 'Đang lưu...'
+              : (isEditing
+                  ? 'Lưu chỉnh sửa'
+                  : 'Thêm dịch vụ')
+          }}
+
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ======================================
+     MODAL XÁC NHẬN
+======================================= -->
+
+<div
+  class="confirm-overlay"
+  *ngIf="confirmation as action"
+  (click)="cancelConfirmation()"
+>
+
+  <div
+    class="confirm-modal"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="confirm-title"
+    aria-describedby="confirm-description"
+    (click)="$event.stopPropagation()"
+  >
+
+    <button
+      type="button"
+      class="confirm-close"
+      (click)="cancelConfirmation()"
+      aria-label="Đóng"
+    >
+      ×
+    </button>
+
+    <!-- ICON -->
+    <div
+      class="confirm-icon"
+      [class.confirm-icon-danger]="action.danger"
+    >
+
+      <svg
+        *ngIf="!action.danger"
+        xmlns="http://www.w3.org/2000/svg"
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M10.3 3.9L2.1 18a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"
+        ></path>
+        <path d="M12 9v4"></path>
+        <path d="M12 17h.01"></path>
+      </svg>
+
+      <svg
+        *ngIf="action.danger"
+        xmlns="http://www.w3.org/2000/svg"
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3 6h18"></path>
+        <path d="M8 6V4h8v2"></path>
+        <path d="M5 6l1 15h12l1-15"></path>
+        <path d="M10 10v7"></path>
+        <path d="M14 10v7"></path>
+      </svg>
+
+    </div>
+
+    <!-- NỘI DUNG -->
+    <h2 id="confirm-title">
+      {{ action.title }}
+    </h2>
+
+    <p id="confirm-description">
+      {{ action.message }}
+    </p>
+
+    <!-- BUTTON -->
+    <div class="confirm-actions">
+
+      <button
+        type="button"
+        class="secondary-btn"
+        (click)="cancelConfirmation()"
+      >
+        Hủy bỏ
+      </button>
+
+      <button
+        type="button"
+        class="confirm-btn"
+        [class.confirm-btn-danger]="action.danger"
+        (click)="confirmOperation()"
+      >
+        {{ action.buttonText }}
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ======================================
+     TOAST NOTIFICATION
+======================================= -->
+
+<div
+  *ngFor="let toast of toasts"
+  class="toast-notification"
+  [class.toast-success]="toast.type === 'success'"
+  [class.toast-error]="toast.type === 'error'"
+  role="status"
+  aria-live="polite"
+>
+
+  <!-- ICON -->
+  <div class="toast-icon">
+    {{ toast.type === 'success' ? '✓' : '!' }}
+  </div>
+
+  <!-- CONTENT -->
+  <div class="toast-content">
+
+    <strong>
+
+      {{
+        toast.type === 'success'
+          ? 'Thành công'
+          : 'Thất bại'
+      }}
+
+    </strong>
+
+    <p>{{ toast.message }}</p>
+
+  </div>
+
+  <!-- CLOSE -->
+  <button
+    type="button"
+    class="toast-close"
+    (click)="clearMessages()"
+    aria-label="Đóng thông báo"
+  >
+    ×
+  </button>
+
+  <!-- PROGRESS -->
+  <div class="toast-progress"></div>
+
+</div>

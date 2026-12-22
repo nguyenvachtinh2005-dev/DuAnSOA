@@ -1,0 +1,569 @@
+<div class="statistics-page">
+
+  <!-- THÔNG BÁO TOAST -->
+
+  <div
+    *ngIf="toastMessage"
+    class="toast"
+    role="alert"
+    [ngClass]="toastType">
+
+    <div class="toast-icon">
+
+      {{
+        toastType === 'success'
+          ? '✓'
+          : toastType === 'error'
+            ? '✕'
+            : '⚠'
+      }}
+
+    </div>
+
+    <div class="toast-content">
+
+      <strong>
+
+        {{
+          toastType === 'success'
+            ? 'Thành công'
+            : toastType === 'error'
+              ? 'Lỗi'
+              : 'Thông báo'
+        }}
+
+      </strong>
+
+      <p>{{ toastMessage }}</p>
+
+    </div>
+
+    <button
+      class="toast-close"
+      type="button"
+      aria-label="Đóng thông báo"
+      (click)="closeToast()">
+
+      ×
+
+    </button>
+
+    <div class="toast-progress"></div>
+
+  </div>
+
+  <!-- TIÊU ĐỀ -->
+
+  <div class="page-header">
+
+    <div>
+
+      <h1>Báo cáo thống kê</h1>
+
+      <p>Tổng quan hoạt động hệ thống HomeCare</p>
+
+    </div>
+
+    <div class="header-actions">
+
+      <!-- Xuất Excel -->
+
+      <button
+        type="button"
+        class="export-btn excel-btn"
+        (click)="exportExcel()"
+        [disabled]="loading || !statisticsData">
+
+        📊 Xuất Excel
+
+      </button>
+
+      <!-- Xuất PDF -->
+
+      <button
+        type="button"
+        class="export-btn pdf-btn"
+        (click)="exportPDF()"
+        [disabled]="loading || !statisticsData">
+
+        📄 Xuất PDF
+
+      </button>
+
+      <!-- Làm mới -->
+
+      <button
+        type="button"
+        class="refresh-btn"
+        (click)="loadStatistics()"
+        [disabled]="loading">
+
+        ↻ Làm mới
+
+      </button>
+
+    </div>
+
+  </div>
+
+  <!-- THÔNG BÁO ĐANG TẢI -->
+
+  <div
+    *ngIf="loading"
+    class="loading-message">
+
+    <span class="spinner"></span>
+
+    Đang tải dữ liệu thống kê...
+
+  </div>
+
+  <!-- THÔNG BÁO LỖI -->
+
+  <div
+    *ngIf="errorMessage"
+    class="error-message">
+
+    {{ errorMessage }}
+
+  </div>
+
+  <!-- CẢNH BÁO DỮ LIỆU -->
+
+  <div
+    *ngIf="dataWarnings.length > 0"
+    class="warning-message">
+
+    <strong>Dữ liệu chưa đầy đủ</strong>
+
+    <ul>
+
+      <li *ngFor="let warning of dataWarnings">
+
+        {{ warning }}
+
+      </li>
+
+    </ul>
+
+  </div>
+
+  <!-- THỐNG KÊ TỔNG QUAN -->
+
+  <div class="summary-grid">
+
+    <div
+      class="summary-card"
+      *ngFor="let item of summary">
+
+      <div
+        class="summary-icon"
+        [ngClass]="item.color">
+
+        {{ item.icon }}
+
+      </div>
+
+      <div class="summary-content">
+
+        <h3>{{ item.title }}</h3>
+
+        <h2>{{ item.value }}</h2>
+
+        <span class="summary-description">
+
+          {{ item.description }}
+
+        </span>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- THỐNG KÊ LỊCH ĐẶT -->
+
+  <section class="chart-section">
+
+    <div class="section-header">
+
+      <div>
+
+        <h2>Thống kê lịch đặt</h2>
+
+        <span class="section-description">
+
+          Tổng quan trạng thái lịch đặt năm {{ selectedYear }}
+
+        </span>
+
+      </div>
+
+      <span
+        class="total-badge"
+        *ngIf="bookingAvailable">
+
+        {{ totalBookings }} lịch đặt
+
+      </span>
+
+    </div>
+
+    <ng-container
+      *ngIf="bookingAvailable; else bookingUnavailable">
+
+      <div class="booking-list">
+
+        <div
+          class="stat-row"
+          *ngFor="let item of bookingStats">
+
+          <div class="stat-info">
+
+            <div class="stat-label">
+
+              <span
+                class="status-dot"
+                [style.background]="item.color">
+
+              </span>
+
+              {{ item.label }}
+
+            </div>
+
+            <div class="stat-value">
+
+              <strong>
+
+                {{ item.value }}
+
+              </strong>
+
+              <span>
+
+                {{ formatNumber(item.percentage, 1) }}%
+
+              </span>
+
+            </div>
+
+          </div>
+
+          <div class="stat-progress">
+
+            <div
+              class="stat-progress-bar"
+              [style.background]="item.color"
+              [style.width.%]="item.percentage">
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </ng-container>
+
+    <ng-template #bookingUnavailable>
+
+      <div class="empty-state">
+
+        {{
+          loading
+            ? 'Đang cập nhật dữ liệu lịch đặt...'
+            : 'Chưa tải được dữ liệu lịch đặt.'
+        }}
+
+      </div>
+
+    </ng-template>
+
+  </section>
+
+  <!-- DOANH THU VÀ TĂNG TRƯỞNG -->
+
+  <section class="chart-section">
+
+    <div class="section-header chart-header">
+
+      <div>
+
+        <h2>Doanh thu và tăng trưởng</h2>
+
+        <span class="section-description">
+
+          Theo dõi doanh thu và tỷ lệ tăng trưởng theo tháng
+
+        </span>
+
+      </div>
+
+      <!-- BỘ LỌC NĂM -->
+
+      <div class="year-filter">
+
+        <label for="yearSelect">
+
+          Năm thống kê
+
+        </label>
+
+        <select
+          id="yearSelect"
+          [ngModel]="selectedYear"
+          (ngModelChange)="onYearChange($event)"
+          [disabled]="loading">
+
+          <option
+            *ngFor="let year of years"
+            [ngValue]="year">
+
+            {{ year }}
+
+          </option>
+
+        </select>
+
+      </div>
+
+    </div>
+
+    <!-- TỔNG DOANH THU NĂM -->
+
+    <div class="year-revenue">
+
+      <div>
+
+        <span class="revenue-label">
+
+          Tổng doanh thu năm {{ selectedYear }}
+
+        </span>
+
+        <strong
+          class="year-revenue-value"
+          [title]="revenueAvailable
+            ? formatNumber(annualRevenue) + ' VNĐ'
+            : ''">
+
+          {{
+            loading
+              ? 'Đang cập nhật...'
+              : revenueAvailable
+                ? formatNumber(annualRevenue / 1000000)
+                  + ' triệu đồng'
+                : 'Chưa có dữ liệu'
+          }}
+
+        </strong>
+
+      </div>
+
+      <span class="revenue-icon">
+
+        💰
+
+      </span>
+
+    </div>
+
+    <!-- BIỂU ĐỒ DOANH THU -->
+
+    <ng-container *ngIf="revenueAvailable && !loading">
+
+      <div class="combo-chart">
+
+        <!-- CHÚ THÍCH -->
+
+        <div class="chart-legend">
+
+          <div class="legend-item">
+
+            <span class="legend-color"></span>
+
+            <span>Doanh thu (triệu đồng)</span>
+
+          </div>
+
+          <div class="legend-item">
+
+            <span class="legend-line"></span>
+
+            <span>Tăng trưởng MoM (%)</span>
+
+          </div>
+
+        </div>
+
+        <!-- KHU VỰC BIỂU ĐỒ -->
+
+        <div class="chart-scroll">
+
+          <div class="combo-chart-container">
+
+            <!-- TRỤC TRÁI -->
+
+            <div class="axis-label axis-left">
+
+              Doanh thu (triệu đồng)
+
+            </div>
+
+            <!-- VÙNG VẼ BIỂU ĐỒ -->
+
+            <div class="combo-plot">
+
+              <!-- CỘT DOANH THU -->
+
+              <div class="combo-bars">
+
+                <div
+                  class="combo-bar-item"
+                  *ngFor="let item of revenueGrowth"
+                  [title]="
+                    item.month + ': ' +
+                    formatNumber(item.amount) + ' VNĐ' +
+                    ' | Tăng trưởng: ' +
+                    (
+                      item.growth === null
+                        ? 'Không xác định'
+                        : formatNumber(item.growth, 2) + '%'
+                    )
+                  ">
+
+                  <div class="bar-wrapper">
+
+                    <span class="combo-revenue-value">
+
+                      {{ formatNumber(item.value, 3) }}
+
+                    </span>
+
+                    <div
+                      class="combo-bar"
+                      [style.height.%]="
+                        item.value / maxRevenue * 85
+                      ">
+
+                    </div>
+
+                  </div>
+
+                  <!-- NHÃN THÁNG -->
+
+                  <span class="combo-month">
+
+                    {{ item.month }}
+
+                  </span>
+
+                </div>
+
+              </div>
+
+              <!-- ĐƯỜNG TĂNG TRƯỞNG MÀU HỒNG -->
+
+              <svg
+                class="growth-line-chart"
+                viewBox="0 0 1200 220"
+                preserveAspectRatio="none">
+
+                <path
+                  [attr.d]="revenueGrowthLine"
+                  fill="none"
+                  stroke="#F4A7C5"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  vector-effect="non-scaling-stroke">
+
+                </path>
+
+                <!-- Hiển thị nếu chỉ có một điểm tăng trưởng -->
+
+                <g *ngIf="revenueGrowthPoints.length === 1">
+
+                  <circle
+                    [attr.cx]="revenueGrowthPoints[0].x"
+                    [attr.cy]="revenueGrowthPoints[0].y"
+                    r="3"
+                    fill="#F4A7C5">
+
+                  </circle>
+
+                </g>
+
+              </svg>
+
+            </div>
+
+            <!-- TRỤC PHẢI -->
+
+            <div class="axis-label axis-right">
+
+              Tăng trưởng (%)
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- GHI CHÚ -->
+
+        <div class="chart-note">
+
+          <span>
+
+            Cột xanh: doanh thu từng tháng
+
+          </span>
+
+          <span>
+
+            Đường hồng: tỷ lệ tăng trưởng so với tháng trước (MoM)
+
+          </span>
+
+        </div>
+
+        <p class="growth-note">
+
+          Tăng trưởng không xác định nếu tháng trước không có doanh thu.
+
+        </p>
+
+        <div
+          *ngIf="annualRevenue === 0"
+          class="empty-state">
+
+          Chưa ghi nhận giao dịch đã thanh toán
+          trong năm {{ selectedYear }}.
+
+        </div>
+
+      </div>
+
+    </ng-container>
+
+    <!-- DỮ LIỆU KHÔNG KHẢ DỤNG -->
+
+    <div
+      *ngIf="!revenueAvailable"
+      class="empty-state">
+
+      {{
+        loading
+          ? 'Đang cập nhật doanh thu...'
+          : 'Chưa có dữ liệu doanh thu hợp lệ.'
+      }}
+
+    </div>
+
+  </section>
+
+</div>

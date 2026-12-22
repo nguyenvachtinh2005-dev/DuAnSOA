@@ -1,0 +1,936 @@
+:host {
+  display: block;
+  min-height: 100%;
+  background: #f5f7fb;
+}
+
+/* ==============================
+   TRANG THỐNG KÊ
+============================== */
+
+.statistics-page {
+  padding: 24px;
+  color: #1e293b;
+}
+
+/* ==============================
+   TIÊU ĐỀ
+============================== */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 0 0 7px;
+    color: #1e293b;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+  }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ==============================
+   CÁC NÚT CHỨC NĂNG
+============================== */
+
+.export-btn,
+.refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* Xuất Excel */
+
+.excel-btn {
+  background: #15803d;
+
+  &:hover:not(:disabled) {
+    background: #166534;
+  }
+}
+
+/* Xuất PDF */
+
+.pdf-btn {
+  background: #dc2626;
+
+  &:hover:not(:disabled) {
+    background: #b91c1c;
+  }
+}
+
+/* Làm mới */
+
+.refresh-btn {
+  background: #0d8275;
+
+  &:hover:not(:disabled) {
+    background: #0f766e;
+  }
+}
+
+/* ==============================
+   THÔNG BÁO TẢI DỮ LIỆU
+============================== */
+
+.loading-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 14px;
+}
+
+.spinner {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  border: 2px solid #bfdbfe;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Thông báo lỗi */
+
+.error-message {
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+/* Cảnh báo dữ liệu */
+
+.warning-message {
+  padding: 14px 17px;
+  margin-bottom: 20px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+
+  ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    line-height: 1.8;
+  }
+}
+
+/* ==============================
+   THỐNG KÊ TỔNG QUAN
+============================== */
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  padding: 22px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  font-size: 25px;
+
+  &.purple {
+    background: #f3e8ff;
+  }
+
+  &.blue {
+    background: #eff6ff;
+  }
+
+  &.orange {
+    background: #fff7ed;
+  }
+
+  &.green {
+    background: #dcfce7;
+  }
+}
+
+.summary-content {
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 7px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  h2 {
+    margin: 0 0 6px;
+    color: #1e293b;
+    font-size: 25px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.summary-description {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* ==============================
+   KHUNG THỐNG KÊ
+============================== */
+
+.chart-section {
+  min-width: 0;
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 24px;
+
+  h2 {
+    margin: 0 0 7px;
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 700;
+  }
+}
+
+.section-description {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.total-badge {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ==============================
+   THỐNG KÊ LỊCH ĐẶT
+============================== */
+
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.stat-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #475569;
+  font-size: 14px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.stat-value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  strong {
+    color: #1e293b;
+    font-size: 14px;
+  }
+
+  span {
+    min-width: 48px;
+    text-align: right;
+    color: #64748b;
+    font-size: 12px;
+  }
+}
+
+.stat-progress {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #f1f5f9;
+}
+
+.stat-progress-bar {
+  height: 100%;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+/* ==============================
+   CHỌN NĂM THỐNG KÊ
+============================== */
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.year-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  label {
+    color: #64748b;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  select {
+    min-width: 110px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #1e293b;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:focus {
+      border-color: #0d9488;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+/* ==============================
+   TỔNG DOANH THU NĂM
+============================== */
+
+.year-revenue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px;
+  margin-bottom: 28px;
+  border: 1px solid #dcfce7;
+  border-radius: 10px;
+  background: #f0fdf4;
+}
+
+.revenue-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.year-revenue-value {
+  color: #15803d;
+  font-size: 28px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.revenue-icon {
+  flex-shrink: 0;
+  padding-left: 14px;
+  font-size: 32px;
+}
+
+/* ==============================
+   BIỂU ĐỒ DOANH THU
+============================== */
+
+.combo-chart {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Chú thích */
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-bottom: 25px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.legend-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #22c55e;
+}
+
+.legend-line {
+  width: 26px;
+  height: 2px;
+  border-radius: 5px;
+  background: #f4a7c5;
+}
+
+/* Cuộn ngang trên màn hình nhỏ */
+
+.chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 10px;
+}
+
+/* Khung chứa biểu đồ */
+
+.combo-chart-container {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 650px;
+  height: 280px;
+}
+
+/* Hai trục biểu đồ */
+
+.axis-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 220px;
+  flex-shrink: 0;
+  margin-top: 15px;
+  color: #64748b;
+  font-size: 11px;
+  writing-mode: vertical-rl;
+}
+
+.axis-left {
+  transform: rotate(180deg);
+}
+
+.axis-right {
+  transform: none;
+}
+
+/* Vùng vẽ biểu đồ */
+
+.combo-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 220px;
+  margin-top: 15px;
+  border-bottom: 1px solid #cbd5e1;
+
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 43px,
+    #f1f5f9 44px,
+    transparent 45px
+  );
+}
+
+/* Lưới 12 tháng */
+
+.combo-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+/* Từng tháng */
+
+.combo-bar-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+
+/* Khung chứa cột doanh thu */
+
+.bar-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Giá trị trên cột */
+
+.combo-revenue-value {
+  margin-bottom: 5px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Cột màu xanh */
+
+.combo-bar {
+  width: min(40px, 65%);
+  min-height: 0;
+  flex-shrink: 0;
+  border-radius: 6px 6px 0 0;
+  background: #22c55e;
+  transition: height 0.3s ease;
+
+  &:hover {
+    background: #16a34a;
+  }
+}
+
+/* Nhãn tháng */
+
+.combo-month {
+  position: absolute;
+  bottom: -26px;
+  color: #64748b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Đường tăng trưởng màu hồng */
+
+.growth-line-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Ghi chú bên dưới biểu đồ */
+
+.chart-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.growth-note {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Trạng thái không có dữ liệu */
+
+.empty-state {
+  padding: 25px 12px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* ==============================
+   THÔNG BÁO TOAST
+============================== */
+
+.toast {
+  --toast-color: #16a34a;
+  --toast-background: #dcfce7;
+  --toast-border: #bbf7d0;
+
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 3000;
+
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  width: min(360px, calc(100vw - 48px));
+  box-sizing: border-box;
+
+  padding: 17px 15px;
+  overflow: hidden;
+
+  border: 1px solid var(--toast-border);
+  border-left: 5px solid var(--toast-color);
+  border-radius: 10px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 10px 35px rgba(15, 23, 42, 0.15);
+
+  animation: toast-in 0.25s ease;
+}
+
+/* Thành công */
+
+.toast.success {
+  --toast-color: #16a34a;
+  --toast-background: #dcfce7;
+  --toast-border: #bbf7d0;
+}
+
+/* Lỗi */
+
+.toast.error {
+  --toast-color: #dc2626;
+  --toast-background: #fee2e2;
+  --toast-border: #fecaca;
+}
+
+/* Cảnh báo */
+
+.toast.warning {
+  --toast-color: #f59e0b;
+  --toast-background: #fef3c7;
+  --toast-border: #fde68a;
+}
+
+/* Icon thông báo */
+
+.toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--toast-background);
+  color: var(--toast-color);
+
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Nội dung thông báo */
+
+.toast-content {
+  flex: 1;
+
+  strong {
+    color: #1e293b;
+    font-size: 14px;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+/* Nút đóng */
+
+.toast-close {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+/* Thanh thời gian thông báo */
+
+.toast-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+
+  width: 100%;
+  height: 3px;
+
+  transform-origin: left;
+
+  background: var(--toast-color);
+
+  animation: toast-duration 3s linear forwards;
+}
+
+@keyframes toast-in {
+
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-duration {
+
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ==============================
+   RESPONSIVE TABLET
+============================== */
+
+@media (max-width: 1200px) {
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==============================
+   RESPONSIVE MOBILE
+============================== */
+
+@media (max-width: 768px) {
+
+  .statistics-page {
+    padding: 14px;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-header h1 {
+    font-size: 23px;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .summary-card {
+    gap: 10px;
+    padding: 15px;
+  }
+
+  .summary-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 21px;
+  }
+
+  .summary-content h3 {
+    font-size: 12px;
+  }
+
+  .summary-content h2 {
+    font-size: 20px;
+  }
+
+  .chart-section {
+    padding: 16px;
+  }
+
+  .section-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .year-filter {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .year-revenue {
+    padding: 17px;
+  }
+
+  .year-revenue-value {
+    font-size: 22px;
+  }
+
+  .chart-note {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* ==============================
+   MOBILE NHỎ
+============================== */
+
+@media (max-width: 480px) {
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .export-btn,
+  .refresh-btn {
+    flex: 1;
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .section-header {
+    flex-direction: column;
+  }
+
+  .chart-section {
+    padding: 13px;
+  }
+
+  .year-revenue-value {
+    font-size: 20px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+  }
+
+  .toast {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+}

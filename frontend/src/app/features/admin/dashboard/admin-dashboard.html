@@ -1,0 +1,458 @@
+<div class="dashboard-page">
+
+  <!-- TIÊU ĐỀ TRANG -->
+
+  <div class="page-header">
+
+    <div>
+
+      <h1>Tổng quan hệ thống</h1>
+
+      <p>{{ currentDate }}</p>
+
+    </div>
+
+    <button
+      type="button"
+      class="refresh-btn"
+      [disabled]="loading()"
+      (click)="loadDashboard()">
+
+      ↻ {{ loading() ? 'Đang cập nhật...' : 'Làm mới' }}
+
+    </button>
+
+  </div>
+
+  <!-- CHÀO MỪNG -->
+
+  <div class="welcome-banner">
+
+    <div class="welcome-content">
+
+      <span class="welcome-label">
+        HOME CARE
+      </span>
+
+      <h2>Xin chào, Quản trị viên!</h2>
+
+      <p>
+        Theo dõi hoạt động chăm sóc, quản lý tài khoản
+        và lịch đặt dịch vụ tại nhà.
+      </p>
+
+      <a
+        class="welcome-btn"
+        routerLink="/admin/orders">
+
+        Quản lý đơn hàng
+
+        <span>→</span>
+
+      </a>
+
+    </div>
+
+    <div class="welcome-decoration">
+
+      <div class="health-icon">
+        +
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- THÔNG BÁO TẢI DỮ LIỆU -->
+
+  <div
+    *ngIf="loading()"
+    class="loading-message">
+
+    <span class="spinner"></span>
+
+    Đang tải dữ liệu tổng quan...
+
+  </div>
+
+  <!-- THÔNG BÁO LỖI -->
+
+  <div
+    *ngIf="errorMessage()"
+    class="error-message"
+    role="alert">
+
+    {{ errorMessage() }}
+
+  </div>
+
+  <!-- CẢNH BÁO DỮ LIỆU -->
+
+  <div
+    *ngIf="dataWarnings.length > 0"
+    class="warning-message">
+
+    <strong>Một số dữ liệu chưa đầy đủ</strong>
+
+    <ul>
+
+      <li *ngFor="let warning of dataWarnings">
+
+        {{ warning }}
+
+      </li>
+
+    </ul>
+
+  </div>
+
+  <!-- THẺ THỐNG KÊ -->
+
+  <div class="summary-grid">
+
+    <a
+      class="summary-card"
+      *ngFor="let item of summary"
+      [routerLink]="item.route">
+
+      <div class="summary-card-top">
+
+        <div
+          class="summary-icon"
+          [ngClass]="item.color">
+
+          {{ item.icon }}
+
+        </div>
+
+        <span class="card-arrow">
+          ↗
+        </span>
+
+      </div>
+
+      <div class="summary-content">
+
+        <h3>{{ item.title }}</h3>
+
+        <h2>{{ item.value }}</h2>
+
+        <span>{{ item.description }}</span>
+
+      </div>
+
+    </a>
+
+  </div>
+
+  <!-- KHU VỰC THỐNG KÊ -->
+
+  <div class="dashboard-grid">
+
+    <!-- BIỂU ĐỒ DOANH THU -->
+
+    <section class="dashboard-card revenue-panel">
+
+      <div class="section-header">
+
+        <div>
+
+          <h2>Doanh thu theo tháng</h2>
+
+          <p>
+            Tổng hợp thanh toán năm {{ currentYear }}
+          </p>
+
+        </div>
+
+        <a
+          class="view-link"
+          routerLink="/admin/reports">
+
+          Xem báo cáo →
+
+        </a>
+
+      </div>
+
+      <div class="revenue-overview">
+
+        <span>
+          Tổng doanh thu năm {{ currentYear }}
+        </span>
+
+        <strong>
+
+          {{
+            revenueAvailable
+              ? formatNumber(annualRevenue, 0) + ' đ'
+              : '—'
+          }}
+
+        </strong>
+
+      </div>
+
+      <ng-container *ngIf="revenueAvailable; else revenueUnavailable">
+
+        <!-- CHÚ THÍCH -->
+
+        <div class="chart-legend">
+
+          <span class="legend-color"></span>
+
+          Doanh thu (triệu đồng)
+
+        </div>
+
+        <div class="chart-scroll">
+
+          <div class="revenue-chart">
+
+            <div
+              class="chart-column"
+              *ngFor="let item of revenueStats"
+              [title]="
+                item.month + ': ' +
+                formatNumber(item.amount, 0) + ' đ'
+              ">
+
+              <div class="chart-column-content">
+
+                <span class="column-value">
+
+                  {{ formatNumber(item.value, 2) }}
+
+                </span>
+
+                <div
+                  class="revenue-bar"
+                  [style.height.%]="
+                    item.amount / maxRevenue * 85
+                  ">
+
+                </div>
+
+              </div>
+
+              <span class="column-month">
+
+                {{ item.month }}
+
+              </span>
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <div
+          class="empty-state"
+          *ngIf="annualRevenue === 0">
+
+          Chưa ghi nhận doanh thu đã thanh toán.
+
+        </div>
+
+      </ng-container>
+
+      <ng-template #revenueUnavailable>
+
+        <div class="empty-state">
+
+          {{
+            loading()
+              ? 'Đang tải doanh thu...'
+              : 'Chưa có dữ liệu doanh thu hợp lệ.'
+          }}
+
+        </div>
+
+      </ng-template>
+
+    </section>
+
+    <!-- THỐNG KÊ LỊCH ĐẶT -->
+
+    <section class="dashboard-card booking-panel">
+
+      <div class="section-header">
+
+        <div>
+
+          <h2>Trạng thái lịch đặt</h2>
+
+          <p>Tổng quan tiến độ đơn hàng</p>
+
+        </div>
+
+        <a
+          class="view-link"
+          routerLink="/admin/orders">
+
+          Xem tất cả →
+
+        </a>
+
+      </div>
+
+      <div class="booking-total">
+
+        <div>
+
+          <span>Tổng lịch đặt</span>
+
+          <strong>
+
+            {{
+              bookingAvailable
+                ? formatCount(totalBookings)
+                : '—'
+            }}
+
+          </strong>
+
+        </div>
+
+        <div class="booking-total-icon">
+
+          📋
+
+        </div>
+
+      </div>
+
+      <ng-container *ngIf="bookingAvailable; else bookingUnavailable">
+
+        <div class="booking-list">
+
+          <div
+            class="booking-row"
+            *ngFor="let item of bookingStats">
+
+            <div class="booking-info">
+
+              <div class="booking-label">
+
+                <span
+                  class="status-dot"
+                  [style.background]="item.color">
+
+                </span>
+
+                {{ item.label }}
+
+              </div>
+
+              <div class="booking-value">
+
+                <strong>{{ item.value }}</strong>
+
+                <span>
+
+                  {{ formatNumber(item.percentage, 1) }}%
+
+                </span>
+
+              </div>
+
+            </div>
+
+            <div class="booking-progress">
+
+              <div
+                class="booking-progress-bar"
+                [style.background]="item.color"
+                [style.width.%]="item.percentage">
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </ng-container>
+
+      <ng-template #bookingUnavailable>
+
+        <div class="empty-state">
+
+          {{
+            loading()
+              ? 'Đang tải lịch đặt...'
+              : 'Chưa tải được dữ liệu lịch đặt.'
+          }}
+
+        </div>
+
+      </ng-template>
+
+    </section>
+
+  </div>
+
+  <!-- THAO TÁC NHANH -->
+
+  <section class="dashboard-card quick-action-panel">
+
+    <div class="section-header">
+
+      <div>
+
+        <h2>Thao tác nhanh</h2>
+
+        <p>Truy cập trực tiếp các chức năng quản lý</p>
+
+      </div>
+
+    </div>
+
+    <div class="quick-action-grid">
+
+      <a
+        *ngFor="let item of quickActions"
+        class="quick-action-card"
+        [routerLink]="item.route">
+
+        <div
+          class="quick-action-icon"
+          [ngClass]="item.color">
+
+          {{ item.icon }}
+
+        </div>
+
+        <div class="quick-action-content">
+
+          <h3>{{ item.title }}</h3>
+
+          <p>{{ item.description }}</p>
+
+        </div>
+
+        <span class="quick-action-arrow">
+
+          →
+
+        </span>
+
+      </a>
+
+    </div>
+
+  </section>
+
+  <!-- FOOTER DASHBOARD -->
+
+  <div class="dashboard-footer">
+
+    © {{ currentYear }} Home Care
+
+    <span>Hệ thống quản trị dịch vụ chăm sóc tại nhà</span>
+
+  </div>
+
+</div>

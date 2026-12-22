@@ -1,0 +1,672 @@
+<section class="orders-page">
+
+  <!-- HEADER -->
+  <div class="page-header">
+    <div>
+      <h1>Quản lý đơn</h1>
+      <p>Quản lý và theo dõi các đơn đặt dịch vụ chăm sóc</p>
+    </div>
+  </div>
+
+  <!-- THỐNG KÊ -->
+  <div class="summary-grid">
+
+    <div class="summary-card">
+      <div class="summary-icon total">📋</div>
+      <div>
+        <p>Tổng số đơn</p>
+        <h2>{{ totalOrders }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon pending">⏳</div>
+      <div>
+        <p>Chờ xác nhận</p>
+        <h2>{{ countByStatus('Chờ xác nhận') }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon confirmed">✓</div>
+      <div>
+        <p>Đã xác nhận</p>
+        <h2>{{ countByStatus('Đã xác nhận') }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon processing">🔄</div>
+      <div>
+        <p>Đang thực hiện</p>
+        <h2>{{ countByStatus('Đang thực hiện') }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon completed">✓</div>
+      <div>
+        <p>Hoàn thành</p>
+        <h2>{{ countByStatus('Hoàn thành') }}</h2>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-icon cancelled">✕</div>
+      <div>
+        <p>Đã hủy</p>
+        <h2>{{ countByStatus('Đã hủy') }}</h2>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DANH SÁCH ĐƠN HÀNG -->
+  <div class="orders-card">
+
+    <div class="table-header">
+      <div>
+        <h2>Danh sách đơn hàng</h2>
+        <p>Danh sách các đơn đặt dịch vụ trên hệ thống</p>
+      </div>
+    </div>
+
+    <!-- TÌM KIẾM VÀ LỌC -->
+    <div class="filter-bar">
+
+      <div class="search-box">
+
+        <span>⌕</span>
+
+        <input
+          type="text"
+          placeholder="Tìm mã đơn, tên khách hàng, số điện thoại..."
+          [(ngModel)]="searchKeyword"
+          (ngModelChange)="resetPage()"
+        />
+
+      </div>
+
+      <select
+        [(ngModel)]="selectedStatus"
+        (ngModelChange)="resetPage()"
+      >
+
+        <option
+          *ngFor="let status of statusOptions"
+          [value]="status"
+        >
+          {{ status }}
+        </option>
+
+      </select>
+
+    </div>
+
+    <!-- LOADING -->
+    <div *ngIf="loading" class="empty-state">
+
+      <div class="loading-spinner"></div>
+
+      Đang tải danh sách đơn hàng...
+
+    </div>
+
+    <!-- LỖI TẢI DỮ LIỆU -->
+    <div
+      *ngIf="!loading && loadFailed"
+      class="empty-state"
+    >
+
+      <p>Không thể tải danh sách đơn hàng.</p>
+
+      <button
+        type="button"
+        class="detail-btn"
+        (click)="loadOrders()"
+      >
+        Thử lại
+      </button>
+
+    </div>
+
+    <!-- BẢNG -->
+    <div
+      class="table-wrapper"
+      *ngIf="!loading && !loadFailed"
+    >
+
+      <table>
+
+        <thead>
+          <tr>
+            <th>Mã đơn</th>
+            <th>Khách hàng</th>
+            <th>Dịch vụ</th>
+            <th>Người chăm sóc</th>
+            <th>Ngày đặt</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr
+            *ngFor="
+              let order of paginatedOrders;
+              trackBy: trackByOrder
+            "
+          >
+
+            <td class="order-code">
+              {{ order.id }}
+            </td>
+
+            <td>
+              <div class="customer-info">
+                <strong>{{ order.customerName }}</strong>
+                <small>{{ order.phone }}</small>
+              </div>
+            </td>
+
+            <td>{{ order.serviceName }}</td>
+
+            <td>{{ order.caregiverName }}</td>
+
+            <td>
+              {{ order.bookingDate | date:'dd/MM/yyyy' }}
+            </td>
+
+            <td class="amount">
+              {{ formatCurrency(order.totalAmount) }}
+            </td>
+
+            <td>
+
+              <span
+                class="status-badge"
+                [ngClass]="getStatusClass(order.status)"
+              >
+                {{ order.status }}
+              </span>
+
+            </td>
+
+            <td>
+
+              <button
+                type="button"
+                class="detail-btn"
+                (click)="openDetail(order)"
+                [disabled]="isUpdating"
+              >
+                Chi tiết
+              </button>
+
+            </td>
+
+          </tr>
+
+          <!-- KHÔNG CÓ DỮ LIỆU -->
+          <tr *ngIf="filteredOrders.length === 0">
+
+            <td colspan="8" class="empty-state">
+              Không tìm thấy đơn hàng phù hợp.
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    <!-- =====================================
+         PHÂN TRANG
+    ====================================== -->
+
+    <div
+      class="pagination-container"
+      *ngIf="!loading && !loadFailed"
+    >
+
+      <div class="pagination-info">
+
+        Hiển thị
+        <strong>{{ firstItem }} - {{ lastItem }}</strong>
+        / {{ filteredOrders.length }} đơn hàng
+
+      </div>
+
+      <div class="pagination-controls">
+
+        <!-- SỐ DÒNG MỖI TRANG -->
+        <div class="page-size">
+
+          <span>Số dòng:</span>
+
+          <select
+            [ngModel]="pageSize"
+            (ngModelChange)="changePageSize($event)"
+            aria-label="Số đơn hàng mỗi trang"
+          >
+
+            <option
+              *ngFor="let size of pageSizeOptions"
+              [ngValue]="size"
+            >
+              {{ size }}
+            </option>
+
+          </select>
+
+        </div>
+
+        <!-- NÚT CHUYỂN TRANG -->
+        <div class="pagination-buttons">
+
+          <button
+            type="button"
+            class="page-btn"
+            (click)="previousPage()"
+            [disabled]="pageNumber === 1"
+            title="Trang trước"
+            aria-label="Trang trước"
+          >
+            ‹
+          </button>
+
+          <button
+            type="button"
+            class="page-btn"
+            *ngFor="let page of pages"
+            [class.active]="page === pageNumber"
+            [attr.aria-current]="page === pageNumber ? 'page' : null"
+            (click)="goToPage(page)"
+          >
+            {{ page }}
+          </button>
+
+          <button
+            type="button"
+            class="page-btn"
+            (click)="nextPage()"
+            [disabled]="pageNumber === totalPages"
+            title="Trang sau"
+            aria-label="Trang sau"
+          >
+            ›
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- =====================================
+     MODAL CHI TIẾT ĐƠN HÀNG
+====================================== -->
+
+<div
+  class="modal-overlay"
+  *ngIf="selectedOrder"
+  (click)="closeDetail()"
+>
+
+  <div
+    class="modal-content"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="order-detail-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <!-- HEADER MODAL -->
+    <div class="modal-header">
+
+      <div>
+
+        <h2 id="order-detail-title">
+          Chi tiết đơn hàng
+        </h2>
+
+        <p>Mã đơn: {{ selectedOrder.id }}</p>
+
+      </div>
+
+      <button
+        class="close-btn"
+        type="button"
+        [disabled]="isUpdating"
+        (click)="closeDetail()"
+        aria-label="Đóng"
+      >
+        ×
+      </button>
+
+    </div>
+
+    <div class="detail-content">
+
+      <!-- TRẠNG THÁI HIỆN TẠI -->
+      <div class="detail-section">
+
+        <span
+          class="status-badge"
+          [ngClass]="getStatusClass(selectedOrder.status)"
+        >
+          {{ selectedOrder.status }}
+        </span>
+
+      </div>
+
+      <!-- THÔNG TIN KHÁCH HÀNG -->
+      <div class="detail-section">
+
+        <h3>Thông tin khách hàng</h3>
+
+        <div class="detail-grid">
+
+          <div>
+            <label>Họ tên</label>
+            <strong>{{ selectedOrder.customerName }}</strong>
+          </div>
+
+          <div>
+            <label>Số điện thoại</label>
+            <strong>{{ selectedOrder.phone }}</strong>
+          </div>
+
+          <div>
+            <label>Địa chỉ</label>
+            <strong>{{ selectedOrder.address }}</strong>
+          </div>
+
+          <div>
+            <label>Ngày đặt</label>
+
+            <strong>
+              {{ selectedOrder.bookingDate | date:'dd/MM/yyyy' }}
+            </strong>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- THÔNG TIN DỊCH VỤ -->
+      <div class="detail-section">
+
+        <h3>Thông tin dịch vụ</h3>
+
+        <div class="detail-grid">
+
+          <div>
+            <label>Dịch vụ</label>
+            <strong>{{ selectedOrder.serviceName }}</strong>
+          </div>
+
+          <div>
+            <label>Người chăm sóc</label>
+            <strong>{{ selectedOrder.caregiverName }}</strong>
+          </div>
+
+          <div>
+            <label>Ngày thực hiện</label>
+
+            <strong>
+              {{ selectedOrder.startDate | date:'dd/MM/yyyy' }}
+            </strong>
+          </div>
+
+          <div>
+            <label>Giờ bắt đầu</label>
+            <strong>{{ selectedOrder.startTime }}</strong>
+          </div>
+
+          <div>
+            <label>Thời lượng</label>
+            <strong>{{ selectedOrder.duration }} giờ</strong>
+          </div>
+
+          <div>
+            <label>Tổng tiền</label>
+
+            <strong class="amount">
+              {{ formatCurrency(selectedOrder.totalAmount) }}
+            </strong>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- GHI CHÚ -->
+      <div class="detail-section">
+
+        <h3>Ghi chú</h3>
+
+        <p class="note-text">
+          {{ selectedOrder.note || 'Không có ghi chú.' }}
+        </p>
+
+      </div>
+
+      <!-- CẬP NHẬT TRẠNG THÁI -->
+      <div class="detail-section">
+
+        <h3>Cập nhật trạng thái đơn</h3>
+
+        <div
+          class="status-actions"
+          *ngIf="
+            selectedOrder.status !== 'Hoàn thành' &&
+            selectedOrder.status !== 'Đã hủy'
+          "
+        >
+
+          <select
+            class="status-select"
+            [(ngModel)]="pendingStatus"
+            [disabled]="isUpdating"
+          >
+
+            <option
+              *ngFor="let status of updateStatusOptions"
+              [value]="status"
+            >
+              {{ status }}
+            </option>
+
+          </select>
+
+          <button
+            type="button"
+            class="primary-btn"
+            [disabled]="!canUpdateStatus"
+            (click)="updateStatus()"
+          >
+
+            {{
+              isUpdating
+                ? 'Đang cập nhật...'
+                : 'Cập nhật trạng thái'
+            }}
+
+          </button>
+
+        </div>
+
+        <!-- KHÓA ĐƠN HOÀN THÀNH HOẶC ĐÃ HỦY -->
+        <p
+          class="note-text"
+          *ngIf="
+            selectedOrder.status === 'Hoàn thành' ||
+            selectedOrder.status === 'Đã hủy'
+          "
+        >
+          Đơn hàng đã kết thúc và không thể thay đổi trạng thái.
+        </p>
+
+      </div>
+
+    </div>
+
+    <!-- FOOTER MODAL -->
+    <div class="modal-footer">
+
+      <button
+        type="button"
+        class="cancel-btn"
+        [disabled]="isUpdating"
+        (click)="closeDetail()"
+      >
+        Đóng
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- =====================================
+     MODAL XÁC NHẬN
+====================================== -->
+
+<div
+  class="confirm-overlay"
+  *ngIf="showConfirmation && selectedOrder"
+  (click)="cancelConfirmation()"
+>
+
+  <div
+    class="confirm-modal"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="confirm-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <button
+      class="confirm-close"
+      type="button"
+      (click)="cancelConfirmation()"
+      aria-label="Đóng"
+    >
+      ×
+    </button>
+
+    <div
+      class="confirm-icon"
+      [class.confirm-icon-danger]="pendingStatus === 'Đã hủy'"
+    >
+      !
+    </div>
+
+    <h2 id="confirm-title">
+      Xác nhận cập nhật trạng thái
+    </h2>
+
+    <p>
+      Bạn có chắc chắn muốn thay đổi trạng thái đơn hàng
+      <strong>{{ selectedOrder.id }}</strong>
+      không?
+    </p>
+
+    <div class="status-transition">
+
+      <span
+        class="status-badge"
+        [ngClass]="getStatusClass(selectedOrder.status)"
+      >
+        {{ selectedOrder.status }}
+      </span>
+
+      <span class="transition-arrow">→</span>
+
+      <span
+        class="status-badge"
+        [ngClass]="getStatusClass(pendingStatus)"
+      >
+        {{ pendingStatus }}
+      </span>
+
+    </div>
+
+    <div class="confirm-actions">
+
+      <button
+        type="button"
+        class="cancel-btn"
+        (click)="cancelConfirmation()"
+      >
+        Hủy bỏ
+      </button>
+
+      <button
+        type="button"
+        class="confirm-btn"
+        [class.confirm-btn-danger]="pendingStatus === 'Đã hủy'"
+        (click)="confirmUpdateStatus()"
+      >
+        Xác nhận
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- =====================================
+     TOAST 3 GIÂY
+====================================== -->
+
+<div
+  *ngFor="let toast of toasts"
+  class="toast-notification"
+  [class.toast-success]="toast.type === 'success'"
+  [class.toast-error]="toast.type === 'error'"
+  role="status"
+  aria-live="polite"
+>
+
+  <div class="toast-icon">
+    {{ toast.type === 'success' ? '✓' : '!' }}
+  </div>
+
+  <div class="toast-content">
+
+    <strong>
+      {{
+        toast.type === 'success'
+          ? 'Thành công'
+          : 'Thất bại'
+      }}
+    </strong>
+
+    <p>{{ toast.message }}</p>
+
+  </div>
+
+  <button
+    type="button"
+    class="toast-close"
+    (click)="clearMessages()"
+    aria-label="Đóng thông báo"
+  >
+    ×
+  </button>
+
+  <div class="toast-progress"></div>
+
+</div>
