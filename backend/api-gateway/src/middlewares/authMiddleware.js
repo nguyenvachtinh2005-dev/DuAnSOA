@@ -7,6 +7,11 @@ const PUBLIC_PREFIXES = [
     '/api/auth/refresh'
 ];
 
+const PUBLIC_CARE_GET_PREFIXES = [
+    '/api/care/categories',
+    '/api/care/services'
+];
+
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
 
 function authMiddleware(req, res, next) {
@@ -35,6 +40,16 @@ function authMiddleware(req, res, next) {
             success: false,
             message: 'Token không hợp lệ hoặc đã hết hạn.'
         });
+    }
+
+    const isPublicCareGet =
+        req.method === 'GET' &&
+        PUBLIC_CARE_GET_PREFIXES.some(
+            (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+        );
+
+    if (isPublicCareGet && !req.headers.authorization) {
+        return next();
     }
 }
 

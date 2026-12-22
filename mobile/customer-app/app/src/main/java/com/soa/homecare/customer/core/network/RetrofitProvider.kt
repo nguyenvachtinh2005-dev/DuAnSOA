@@ -1,7 +1,6 @@
 package com.soa.homecare.customer.core.network
 
 import com.soa.homecare.customer.core.session.SessionManager
-import com.soa.homecare.customer.feature.profile.data.remote.ProfileApiService
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit

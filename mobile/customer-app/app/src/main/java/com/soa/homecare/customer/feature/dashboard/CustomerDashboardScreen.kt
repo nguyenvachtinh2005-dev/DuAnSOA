@@ -18,6 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,11 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.soa.homecare.customer.core.model.CategoryDto
 import com.soa.homecare.customer.core.ui.UiState
 import com.soa.homecare.customer.core.ui.components.CustomerLayout
 import com.soa.homecare.customer.core.ui.components.CustomerTab
@@ -41,10 +48,10 @@ import com.soa.homecare.customer.ui.theme.HomeCareDotInactive
 
 @Composable
 fun CustomerDashboardScreen(
-    uiState: UiState<List<ServiceCategory>> = UiState.Success(defaultServiceCategories),
+    uiState: UiState<List<CategoryDto>> = UiState.Loading,
     selectedTab: CustomerTab = CustomerTab.HOME,
     onRetry: () -> Unit = {},
-    onCategoryClick: (ServiceCategory) -> Unit = {},
+    onCategoryClick: (CategoryDto) -> Unit = {},
     onTabSelected: (CustomerTab) -> Unit = {},
     onProfileClick: () -> Unit = {}
 ) {
@@ -79,8 +86,8 @@ fun CustomerDashboardScreen(
 
 @Composable
 private fun DashboardContent(
-    categories: List<ServiceCategory>,
-    onCategoryClick: (ServiceCategory) -> Unit
+    categories: List<CategoryDto>,
+    onCategoryClick: (CategoryDto) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -93,7 +100,7 @@ private fun DashboardContent(
             .fillMaxSize()
             .background(colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppDimens.ScreenPadding, vertical = AppDimens.ScreenPadding),
+            .padding(AppDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(AppDimens.SectionGap)
     ) {
         Surface(
@@ -207,6 +214,7 @@ private fun DashboardContent(
                 }
 
                 featuredItems.forEach { item ->
+                    val subtitle = item.description.orEmpty()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -234,7 +242,7 @@ private fun DashboardContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = item.icon,
+                                    imageVector = categoryIcon(item.name),
                                     contentDescription = null,
                                     tint = colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
@@ -250,9 +258,9 @@ private fun DashboardContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (item.subtitle.isNotBlank()) {
+                                if (subtitle.isNotBlank()) {
                                     Text(
-                                        text = item.subtitle,
+                                        text = subtitle,
                                         style = typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -286,7 +294,7 @@ private fun DashboardContent(
 
 @Composable
 private fun CategoryTile(
-    category: ServiceCategory,
+    category: CategoryDto,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -308,7 +316,7 @@ private fun CategoryTile(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = category.icon,
+                imageVector = categoryIcon(category.name),
                 contentDescription = category.name,
                 tint = colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(22.dp)
@@ -361,6 +369,15 @@ private fun QuickInfoCard(
     }
 }
 
+private fun categoryIcon(name: String): ImageVector = when {
+    name.contains("y tế", ignoreCase = true) ||
+            name.contains("bệnh", ignoreCase = true) -> Icons.Filled.MedicalServices
+    name.contains("già", ignoreCase = true) ||
+            name.contains("cao tuổi", ignoreCase = true) -> Icons.Filled.VolunteerActivism
+    name.contains("sức khỏe", ignoreCase = true) -> Icons.Filled.HealthAndSafety
+    else -> Icons.Filled.Home
+}
+
 @Preview(
     name = "Dashboard - Success",
     showBackground = true,
@@ -369,33 +386,16 @@ private fun QuickInfoCard(
 @Composable
 private fun CustomerDashboardScreenPreview() {
     CustomerDashboardScreen(
-        uiState = UiState.Success(defaultServiceCategories),
-        selectedTab = CustomerTab.HOME
-    )
-}
-
-@Preview(
-    name = "Dashboard - Loading",
-    showBackground = true,
-    showSystemUi = true
-)
-@Composable
-private fun CustomerDashboardLoadingPreview() {
-    CustomerDashboardScreen(
-        uiState = UiState.Loading,
-        selectedTab = CustomerTab.HOME
-    )
-}
-
-@Preview(
-    name = "Dashboard - Error",
-    showBackground = true,
-    showSystemUi = true
-)
-@Composable
-private fun CustomerDashboardErrorPreview() {
-    CustomerDashboardScreen(
-        uiState = UiState.Error("Không thể tải danh sách danh mục dịch vụ."),
+        uiState = UiState.Success(
+            listOf(
+                CategoryDto(
+                    id = 1L,
+                    name = "Chăm sóc người cao tuổi",
+                    description = "Hỗ trợ sinh hoạt và theo dõi tại nhà",
+                    isActive = true
+                )
+            )
+        ),
         selectedTab = CustomerTab.HOME
     )
 }

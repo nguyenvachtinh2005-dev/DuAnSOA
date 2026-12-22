@@ -1,4 +1,4 @@
-package com.soa.homecare.customer.feature.profile.data.model
+package com.soa.homecare.customer.core.model
 
 data class UserProfileDto(
     val id: String,

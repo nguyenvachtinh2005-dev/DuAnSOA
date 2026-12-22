@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS caregiver_profiles (
     qualification VARCHAR(255) NULL,
     experience_years INT UNSIGNED NOT NULL DEFAULT 0,
     license_number VARCHAR(100) NULL UNIQUE,
+    id_card_front_url VARCHAR(500) NULL,
+    id_card_back_url VARCHAR(500) NULL,
     verification_status ENUM('PENDING', 'APPROVED', 'REJECTED')
         NOT NULL DEFAULT 'PENDING',
     rejection_reason TEXT NULL,
@@ -111,6 +113,10 @@ CREATE TABLE IF NOT EXISTS caregiver_documents (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     caregiver_id BIGINT UNSIGNED NOT NULL,
     document_type VARCHAR(100) NOT NULL,
+    document_code VARCHAR(100) NULL,
+    issuer VARCHAR(200) NULL,
+    issue_date DATE NULL,
+    expiry_date DATE NULL,
     document_name VARCHAR(255) NOT NULL,
     document_url VARCHAR(500) NOT NULL,
     verification_status ENUM('PENDING', 'APPROVED', 'REJECTED')

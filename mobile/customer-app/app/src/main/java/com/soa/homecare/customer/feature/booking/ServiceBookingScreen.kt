@@ -40,15 +40,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.soa.homecare.customer.feature.dashboard.ServiceCategory
+import com.soa.homecare.customer.core.model.CategoryDto
 
 @Composable
 fun ServiceBookingScreen(
-    category: ServiceCategory,
+    category: CategoryDto,
     onBookedSuccess: (ServiceBookingDraft) -> Unit,
     onNavigateToPayment: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
+    val description = category.description.orEmpty()
     val options = remember(category.name) { getOptionsForService(category.name) }
     val timeSlots = listOf("Buổi sáng (08:00)", "Buổi chiều (14:00)", "Buổi tối (18:30)")
 
@@ -100,9 +101,9 @@ fun ServiceBookingScreen(
                 )
             }
 
-            if (category.subtitle.isNotBlank()) {
+            if (description.isNotBlank()) {
                 Text(
-                    text = category.subtitle,
+                    text = description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -4,6 +4,7 @@ const { URL } = require('url');
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://127.0.0.1:3001';
 const ACCOUNT_SERVICE_URL = process.env.ACCOUNT_SERVICE_URL || 'http://127.0.0.1:3002';
+const CARE_SERVICE_URL = process.env.CARE_SERVICE_URL || 'http://127.0.0.1:3004';
 
 function forwardRequest(targetBaseUrl, req, res, next) {
     let targetUrl;
@@ -67,6 +68,7 @@ function forwardRequest(targetBaseUrl, req, res, next) {
 function registerProxyRoutes(app) {
     app.use('/api/auth', (req, res, next) => forwardRequest(AUTH_SERVICE_URL, req, res, next));
     app.use('/api/accounts', (req, res, next) => forwardRequest(ACCOUNT_SERVICE_URL, req, res, next));
+    app.use('/api/care', (req, res, next) => forwardRequest(CARE_SERVICE_URL, req, res, next));
 }
 
 module.exports = { registerProxyRoutes };

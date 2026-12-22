@@ -1,4 +1,4 @@
-package com.soa.homecare.customer.feature.profile.ui
+package com.soa.homecare.customer.feature.profile
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -38,13 +38,15 @@ fun EditProfileScreen(
     var isFormFilled by remember { mutableStateOf(false) }
 
     LaunchedEffect(profileState) {
-        if (profileState is UiState.Success && !isFormFilled) {
+        if (profileState is UiState.Success) {
             val user = (profileState as UiState.Success).data
-            fullName = user.fullName
-            email = user.email
-            phone = user.phoneNumber
-            avatarUrl = user.avatarUrl.orEmpty()
-            isFormFilled = true
+            if (!isFormFilled || updateState is UiState.Success) {
+                fullName = user.fullName
+                email = user.email
+                phone = user.phoneNumber
+                avatarUrl = user.avatarUrl.orEmpty()
+                isFormFilled = true
+            }
         }
     }
 

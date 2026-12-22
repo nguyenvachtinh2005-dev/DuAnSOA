@@ -2,6 +2,7 @@ package com.soa.homecare.customer.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -17,33 +18,30 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.soa.homecare.customer.core.model.CategoryDto
+import com.soa.homecare.customer.core.network.CareApiService
+import com.soa.homecare.customer.core.network.RetrofitProvider
 import com.soa.homecare.customer.core.session.SessionManager
 import com.soa.homecare.customer.core.ui.UiState
 import com.soa.homecare.customer.core.ui.components.CustomerTab
 import com.soa.homecare.customer.domain.repository.AuthRepository
-import com.soa.homecare.customer.feature.auth.LoginScreen
-import com.soa.homecare.customer.feature.auth.LoginViewModel
-import com.soa.homecare.customer.feature.auth.RegisterScreen
-import com.soa.homecare.customer.feature.auth.RegisterViewModel
-import androidx.navigation.navArgument
-import com.soa.homecare.customer.core.ui.UiState
-import com.soa.homecare.customer.core.ui.components.CustomerTab
+import com.soa.homecare.customer.data.repository.ProfileRepository
 import com.soa.homecare.customer.feature.activity.ActivityBookingItem
 import com.soa.homecare.customer.feature.activity.ActivityScreen
 import com.soa.homecare.customer.feature.activity.defaultActivityItems
 import com.soa.homecare.customer.feature.activity.toActivityItem
+import com.soa.homecare.customer.feature.auth.LoginScreen
+import com.soa.homecare.customer.feature.auth.LoginViewModel
+import com.soa.homecare.customer.feature.auth.RegisterScreen
+import com.soa.homecare.customer.feature.auth.RegisterViewModel
 import com.soa.homecare.customer.feature.booking.ServiceBookingDraft
 import com.soa.homecare.customer.feature.booking.ServiceBookingScreen
 import com.soa.homecare.customer.feature.dashboard.CustomerDashboardScreen
-import com.soa.homecare.customer.feature.dashboard.ServiceCategory
-import com.soa.homecare.customer.feature.dashboard.defaultServiceCategories
+import com.soa.homecare.customer.feature.dashboard.DashboardViewModel
 import com.soa.homecare.customer.feature.payment.PaymentScreen
-import com.soa.homecare.customer.feature.profile.data.remote.ProfileApiService
-import com.soa.homecare.customer.feature.profile.data.repository.ProfileRepository
-import com.soa.homecare.customer.feature.profile.ui.EditProfileScreen
-import com.soa.homecare.customer.feature.profile.ui.ProfileViewModel
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import com.soa.homecare.customer.feature.profile.EditProfileScreen
+import com.soa.homecare.customer.feature.profile.ProfileViewModel
 
 private const val ACTIVITY_ROUTE = "activity"
 
@@ -58,6 +56,23 @@ fun AppNavHost(
         if (sessionManager.getRole() != null) AppRoutes.HOME else AppRoutes.LOGIN
     }
 
+    val retrofit = remember(sessionManager) {
+        val okHttpClient = RetrofitProvider.createOkHttpClient(
+            sessionManager = sessionManager,
+            enableLogging = true,
+            clearSessionOnUnauthorized = false
+        )
+        RetrofitProvider.createRetrofit(okHttpClient)
+    }
+
+    val careApiService = remember(retrofit) {
+        retrofit.create(CareApiService::class.java)
+    }
+
+    val profileRepository = remember(retrofit) {
+        ProfileRepository(RetrofitProvider.createProfileApi(retrofit))
+    }
+
     val authViewModelFactory = remember(authRepository) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -68,6 +83,27 @@ fun AppNavHost(
                     modelClass.isAssignableFrom(RegisterViewModel::class.java) ->
                         RegisterViewModel(authRepository) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                }
+            }
+        }
+    }
+
+    val appViewModelFactory = remember(careApiService, profileRepository) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return when {
+                    modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
+                        DashboardViewModel(careApiService) as T
+                    modelClass.isAssignableFrom(ProfileViewModel::class.java) ->
+                        ProfileViewModel(profileRepository) as T
+                    else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                }
+            }
+        }
+    }
+
+    val categories = remember { mutableStateListOf<CategoryDto>() }
     var pendingBooking by remember { mutableStateOf<ServiceBookingDraft?>(null) }
     val activityItems = remember {
         mutableStateListOf<ActivityBookingItem>().apply {
@@ -164,9 +200,21 @@ fun AppNavHost(
         }
 
         composable(AppRoutes.HOME) {
+            val dashboardViewModel: DashboardViewModel = viewModel(factory = appViewModelFactory)
+            val dashboardUiState by dashboardViewModel.uiState.collectAsState()
+
+            LaunchedEffect(dashboardUiState) {
+                val successState = dashboardUiState as? UiState.Success
+                if (successState != null) {
+                    categories.clear()
+                    categories.addAll(successState.data)
+                }
+            }
+
             CustomerDashboardScreen(
-                uiState = UiState.Success(defaultServiceCategories),
+                uiState = dashboardUiState,
                 selectedTab = CustomerTab.HOME,
+                onRetry = dashboardViewModel::loadCategories,
                 onTabSelected = handleTabSelected,
                 onCategoryClick = { category ->
                     val encodedName = Uri.encode(category.name)
@@ -199,11 +247,13 @@ fun AppNavHost(
                     }
                 },
                 onCreateNewBooking = {
-                    val defaultCategory = defaultServiceCategories.firstOrNull()
-                    if (defaultCategory != null) {
-                        navController.navigate(AppRoutes.serviceDetailRoute(Uri.encode(defaultCategory.name)))
+                    val firstCategory = categories.firstOrNull()
+                    if (firstCategory != null) {
+                        navController.navigate(AppRoutes.serviceDetailRoute(Uri.encode(firstCategory.name)))
                     } else {
-                        navController.navigate(AppRoutes.HOME)
+                        navController.navigate(AppRoutes.HOME) {
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onNavigateBack = {
@@ -213,15 +263,7 @@ fun AppNavHost(
         }
 
         composable(AppRoutes.PROFILE) {
-            val profileViewModel = remember {
-                val retrofit = Retrofit.Builder()
-                    .baseUrl("http://10.0.2.2:3000/")
-                    .addConverterFactory(GsonConverterFactory.create())
-                    .build()
-                val apiService = retrofit.create(ProfileApiService::class.java)
-                val repository = ProfileRepository(apiService)
-                ProfileViewModel(repository)
-            }
+            val profileViewModel: ProfileViewModel = viewModel(factory = appViewModelFactory)
 
             EditProfileScreen(
                 viewModel = profileViewModel,
@@ -240,12 +282,12 @@ fun AppNavHost(
             )
         ) { backStackEntry ->
             val categoryName = backStackEntry.arguments?.getString("categoryName").orEmpty()
-            val selectedCategory = defaultServiceCategories.find { it.name == categoryName }
-                ?: ServiceCategory(
-                    id = categoryName.ifBlank { "service" },
+            val selectedCategory = categories.find { it.name == categoryName }
+                ?: CategoryDto(
+                    id = 0L,
                     name = categoryName.ifBlank { "Dịch vụ" },
-                    subtitle = "",
-                    icon = defaultServiceCategories.first().icon
+                    description = null,
+                    isActive = true
                 )
 
             ServiceBookingScreen(
